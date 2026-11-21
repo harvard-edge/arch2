@@ -6,7 +6,6 @@
   <a href="https://arch2.mlsysbook.ai/start.html"><b>Start with the card</b></a> ·
   <a href="https://arch2.mlsysbook.ai"><b>Website</b></a> ·
   <a href="https://arch2.mlsysbook.ai/book/"><b>Synthesis lecture</b></a> ·
-  <a href="nanochip/README.md"><b>Nanochip Labs</b></a> ·
   <a href="https://arch2.mlsysbook.ai/tools/"><b>Tool registry</b></a> ·
   <a href="https://arch2.mlsysbook.ai/readings.html"><b>Readings</b></a> ·
   <a href="https://arch2.mlsysbook.ai/workshops.html"><b>Workshops</b></a> ·
@@ -24,12 +23,12 @@ carry system intent through real tools to a supported architecture result, and
 of holding them to an architecture-grade evidence standard. Deciding where AI
 earns its place, and what evidence its use must produce, is that discipline's
 first test. This public research and teaching project develops that discipline through a
-synthesis lecture, companion labs, community resources, and a versioned
+synthesis lecture, community resources, and a versioned
 design-loop card.
 
 > [!IMPORTANT]
 > **Work in progress.** This material is under active development.
-> Arguments, terminology, examples, labs, and machine-readable interfaces may
+> Arguments, terminology, examples, and machine-readable interfaces may
 > change as evidence and reader feedback improve. Tagged releases are stable
 > snapshots; if you cite or build on the project, record the version you used.
 > Corrections and technically grounded disagreement are welcome.
@@ -48,7 +47,6 @@ Architecture 2.0 is part of the [mlsysbook.ai](https://mlsysbook.ai) family.
 | If you want to... | Go here |
 | --- | --- |
 | Draft and validate a context-profile design-loop card in 30 minutes | [Start workflow](https://arch2.mlsysbook.ai/start.html) |
-| Run the 6-stage AI-native design loop and X-Ray Cockpit on `nanochip` (`MoonshotAI/nano-kpu`) | [Nanochip companion labs](nanochip/README.md) |
 | Download the machine-checkable blank card | [YAML template](https://arch2.mlsysbook.ai/design-loop-card/template.yaml) |
 | Read the core argument | [Architecture 2.0 synthesis lecture](https://arch2.mlsysbook.ai/book/) |
 | Find tools, simulators, benchmarks, datasets, and loop infrastructure | [Tool registry](https://arch2.mlsysbook.ai/tools/) |
@@ -93,7 +91,7 @@ The public site connects the following maintained surfaces.
 | Path | What it contains |
 | --- | --- |
 | [`book/`](book/) | Quarto book project: config and render machinery at the root, manuscript under [`book/contents/`](book/contents/) (see [REPO-LAYOUT.md](.github/REPO-LAYOUT.md)). |
-| [`nanochip/`](nanochip/) and [`data/studies/`](data/studies/) | The 6-stage AI-native design-loop workbench (`MoonshotAI/nano-kpu`), 9-lab cumulative laboratory, X-Ray Cockpit, empirical studies, and execution artifacts. |
+| [`data/studies/`](data/studies/) | Empirical studies, replay scripts, and execution artifacts supporting the synthesis lecture. |
 | [`card/`](card/) | Human-readable templates (`card/templates/`), machine-checkable schemas (`card/schemas/`), and completed example cards with replay packets (`card/examples/`). |
 | [`www/`](www/) and [`tools/`](tools/) | Source for the project site, community resources, and tool registry. |
 | [`data/datasets/`](data/datasets/) | Source notes, provenance records, and dataset samples. |

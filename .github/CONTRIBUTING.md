@@ -158,8 +158,7 @@ Rendering the book requires the `arch2` CLI and a LaTeX toolchain; a full build 
 ## Branch and release flow
 
 - `dev` is the integration branch. Every push to `dev` runs the pre-commit and
-  root test gates, registry validation, site renders, the full book build, and
-  the Python 3.10/3.11 lab matrix.
+  root test gates, registry validation, site renders, and the full book build.
 - `main` is the release branch. Updating `main` runs the same pre-commit gate
   first, then performs the full site/book build and GitHub Pages publish.
 - Do not promote `dev` to `main` until the `Validate site` workflow is green.

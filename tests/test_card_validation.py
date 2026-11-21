@@ -132,19 +132,23 @@ def test_start_path_separates_context_drafting_from_supported_profiles() -> None
 def test_start_path_keeps_fixtures_labs_and_lighthouse_distinct() -> None:
     start = (ROOT / "www" / "start.qmd").read_text(encoding="utf-8")
     assert "Practice with executed evidence" in start
-    assert "https://github.com/harvard-edge/arch2/tree/main/labs" in start
-    assert "does not replace empirical lab work" in start
+    assert "https://github.com/harvard-edge/arch2/tree/main/labs" not in start
+    assert "does not replace empirical study work" in start
     assert (
         "https://github.com/harvard-edge/arch2/tree/main/data/studies/ai_systolic_array_study"
         in start
     )
-    assert "None substitutes for another." in start
+    assert "unbuilt Lighthouse target" in start
 
     examples_readme = (VALID_CARD_DIR / "README.md").read_text(encoding="utf-8")
     assert "synthetic packets teach the schema" in examples_readme
-    assert "https://github.com/harvard-edge/arch2/tree/main/labs" in examples_readme
-    assert "do not replace empirical lab work" in examples_readme
-    assert "executed systolic array study" in examples_readme
+    assert "https://github.com/harvard-edge/arch2/tree/main/labs" not in examples_readme
+    assert (
+        "https://github.com/harvard-edge/arch2/tree/main/data/studies/ai_systolic_array_study"
+        in examples_readme
+    )
+    assert "do not replace empirical study work" in examples_readme
+    assert "unbuilt Lighthouse target" in examples_readme
 
 
 def test_start_path_separates_profiles_from_evidence_and_commitment() -> None:

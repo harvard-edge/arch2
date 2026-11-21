@@ -60,10 +60,12 @@ rights.
 ## Next Step
 
 These synthetic packets teach the schema, provenance, and replay contract. They
-do not replace empirical lab work with tool-produced evidence. Continue with
-the [simulator-backed Architecture 2.0 labs](https://github.com/harvard-edge/arch2/tree/main/labs)
-to generate evidence, inspect raw outputs, preserve failed runs and rejected
-alternatives, and submit a replayable run archive for review.
+do not replace empirical study work with tool-produced evidence. Continue with
+the [executed systolic-array study](https://github.com/harvard-edge/arch2/tree/main/data/studies/ai_systolic_array_study)
+to inspect simulator-produced evidence, raw outputs, failed runs and rejected
+alternatives, and a replayable run archive from preregistration through a stop
+decision.
 
-The synthetic fixture, simulator-backed lab, and executed systolic array study have different
-jobs. Neither synthetic fixture replaces the empirical executed systolic array study.
+The synthetic fixture and the executed systolic-array study serve different
+roles: neither synthetic fixture replaces an empirical executed study or the
+unbuilt Lighthouse target.
