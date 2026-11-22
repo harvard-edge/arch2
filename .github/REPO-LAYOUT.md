@@ -15,9 +15,8 @@ move under this plan.
 3. **One home URL per published product.** Stable public paths (`/`,
    `/book/`, `/tools/`) are product contracts; internal renames may not
    break them without an explicit redirect policy.
-4. **Shared objects stay shared.** Card templates, schemas, figure
-   receipts, CLI, tests, and compliance are **not** nested inside
-   `book/` or `www/`.
+4. **Shared objects stay shared.** Figure receipts, datasets, studies,
+   CLI, tests, and compliance are **not** nested inside `book/` or `www/`.
 5. **Singular until plural.** Keep `book/` (not `books/`) until there
    is a second volume.
 6. **Mechanical moves before renames.** Path rewrites must update
@@ -31,10 +30,9 @@ Arch2/
 ├── book/                 # Synthesis lecture (Quarto book)
 ├── www/                  # Hub site (Quarto website)
 ├── tools/                # Tool registry
-├── card/                 # Design-loop card templates, schemas, examples, & requirements
 ├── slides/               # Talk and workshop decks
 ├── data/                 # Figure source receipts, datasets, studies, & figure-bank
-├── cli/                  # Modular CLI package (`book`, `card`)
+├── cli/                  # Modular CLI package (`book`)
 ├── tests/                # Repository contract test suite
 ├── _global/              # Shared Quarto theme and navbar
 ├── .github/              # Workflows, constraints, CONTRIBUTING, CODE_OF_CONDUCT, REPO-LAYOUT
@@ -48,7 +46,6 @@ Arch2/
 | `www/` | `_site/` (site root) |
 | `book/_build/` | `_site/book/` |
 | `tools/_site/` | `_site/tools/` |
-| `card/{schemas,templates,examples}/` | `_site/schemas/`, `_site/design-loop-card/`, `_site/examples/design-loop-cards/` |
 
 ## 3. Surfaces
 
@@ -58,7 +55,6 @@ Arch2/
 | **www** | Hub site | Quarto website | `www/*.qmd` (optional later: `www/contents/`) |
 | **tools** | Tool registry | Quarto + `registry/` | page at project root; data in `registry/` |
 | **slides** | Decks | LaTeX / Makefile | `slides/` |
-| **card** | Study record | templates + schema + examples | `card/templates/`, `card/schemas/`, `card/examples/` |
 
 ## 4. Book project
 

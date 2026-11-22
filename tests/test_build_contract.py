@@ -142,7 +142,8 @@ def test_tool_subsite_rewrites_all_root_navigation_targets() -> None:
     ).read_text()
     for target in (
         "about",
-        "start",
+        "benchmarks",
+        "data",
         "readings",
         "workshops",
         "submit",

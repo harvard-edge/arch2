@@ -1,28 +1,9 @@
 # Contributing to Architecture 2.0
 
 Architecture 2.0 is a public research and teaching project built around a
-synthesis lecture, a versioned design-loop card, and maintainer-reviewed
+synthesis lecture, empirical studies, and maintainer-reviewed
 registries. Contributions of all sizes are welcome. Please also read our [Code
 of Conduct](CODE_OF_CONDUCT.md).
-
-## Use or extend the design-loop card
-
-The [30-minute start workflow](https://arch2.mlsysbook.ai/start.html) helps a
-reader draft and validate the context profile of a schema 2.0 card. It also
-links the canonical YAML and Markdown templates, JSON Schema, complete v2
-example, and non-inventive v1.1 migration command. Validate any completed card
-from a repository clone.
-
-```bash
-python3 -m venv .venv-card
-.venv-card/bin/python -m pip install pip==26.1.2
-.venv-card/bin/python -m pip install -r requirements-card.txt
-.venv-card/bin/python cli/arch2.py validate card path/to/card.yaml
-```
-
-The schema rejects unknown contract versions and fields. Review profiles are
-independent, not cumulative. Mark a profile complete only when its required
-bindings exist, and list missing bindings for every partial profile.
 
 ## Ways to contribute
 

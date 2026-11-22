@@ -29,20 +29,6 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
 
-from cli.card import (
-    CARD_SCHEMA_PATH,
-    CARD_SCHEMA_PATHS,
-    CARD_SCHEMA_VERSION,
-    Finding,
-    _card_json_path,
-    _card_schema_message,
-    _card_v2_semantic_findings,
-    card_validation_findings,
-    migrate_v1_1_to_v2_draft,
-    register_card_commands,
-    run_card_check,
-)
-
 
 def _find_repo_root() -> Path:
     here = Path(__file__).resolve()
@@ -70,7 +56,6 @@ LOG_DIR = BUILD_DIR / "logs"
 DEFAULT_REVIEW_WORKBENCH = ROOT.parent.parent / "PaperReviewWorkbench"
 LOOP_DIR = ROOT / ".arch2" / "reviews" / "loop"
 DEFAULT_GEMINI_MODEL = "gemini-3.1-pro-preview"
-# CARD_SCHEMA_* imported from cli.card
 
 DEFAULT_LOOP_CONCEPTS = (
     "Architecture 2.0",
@@ -117,11 +102,6 @@ check_app = typer.Typer(
 )
 validate_app = typer.Typer(
     help="Validate source files without requiring a render.",
-    no_args_is_help=True,
-    rich_markup_mode="rich",
-)
-migrate_app = typer.Typer(
-    help="Create explicit migration drafts for versioned artifacts.",
     no_args_is_help=True,
     rich_markup_mode="rich",
 )
@@ -193,14 +173,14 @@ def print_arch2_welcome() -> None:
     t.add_column("Target Purpose / Audience", justify="left", style="dim white")
 
     t.add_row(
-        "📋 Design-Loop Card",
-        "./arch2 validate card card/examples/array-study-v2.yaml",
-        "Validate the v2.0 Design-Loop Card & SHA-256 bound evidence receipts",
-    )
-    t.add_row(
         "📖 Monograph Authoring",
         "./arch2 book build",
         "Render manuscript (HTML, PDF, EPUB) and run compiler quality gates",
+    )
+    t.add_row(
+        "✅ Quality Gates",
+        "./arch2 check precommit",
+        "Run manuscript prose, citation, figure, and source checks",
     )
     t.add_row(
         "🩺 System Diagnostics",
@@ -262,7 +242,6 @@ book_app.add_typer(
     validate_app, name="validate", rich_help_panel="Audits & Quality Gates"
 )
 book_app.add_typer(generate_app, name="generate", rich_help_panel="Asset Generation")
-book_app.add_typer(migrate_app, name="migrate", rich_help_panel="Asset Generation")
 book_app.add_typer(verify_app, name="verify", rich_help_panel="Verification & Proofs")
 book_app.add_typer(layout_app, name="layout", rich_help_panel="Layout & Typography")
 book_app.add_typer(review_app, name="review", rich_help_panel="Review Loops")
@@ -272,7 +251,6 @@ book_app.add_typer(loop_app, name="loop", rich_help_panel="Review Loops")
 app.add_typer(check_app, name="check", hidden=True)
 app.add_typer(validate_app, name="validate", hidden=True)
 app.add_typer(generate_app, name="generate", hidden=True)
-app.add_typer(migrate_app, name="migrate", hidden=True)
 app.add_typer(verify_app, name="verify", hidden=True)
 app.add_typer(layout_app, name="layout", hidden=True)
 app.add_typer(review_app, name="review", hidden=True)
@@ -10515,9 +10493,6 @@ def doctor() -> None:
         _relative(PDF_PATH),
     )
     console.print(table)
-
-
-validate_card, migrate_card = register_card_commands(validate_app, migrate_app)
 
 
 def run_cli() -> None:

@@ -224,7 +224,8 @@ def test_custom_site_layout_has_one_shared_main_contract() -> None:
     main_open = (root / "_global/site-main-before.html").read_text()
     assert 'href="#main-content"' in main_open
     assert '<main id="main-content">' in main_open
-    assert "<main" not in (root / "www/start.qmd").read_text()
+    for page in sorted((root / "www").glob("*.qmd")):
+        assert "<main" not in page.read_text(), page.name
 
 
 def test_rendered_landmark_checker_accepts_one_main_and_skip_link(

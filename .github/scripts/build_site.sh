@@ -18,8 +18,6 @@ cd "$(dirname "$0")/../.."
 rm -rf _site
 mkdir -p \
   _site/book \
-  _site/design-loop-card \
-  _site/examples/design-loop-cards \
   _site/images \
   _site/notebooks \
   _site/schemas \
@@ -36,11 +34,6 @@ cp book/images/icon-192.png _site/images/
 cp book/images/icon-512.png _site/images/
 cp book/images/arch2-card.png _site/images/
 cp book/images/site.webmanifest _site/images/
-
-echo "==> Copying public design-loop card artifacts"
-cp -R card/schemas/. _site/schemas/
-cp -R card/templates/. _site/design-loop-card/
-cp -R card/examples/. _site/examples/design-loop-cards/
 
 echo "==> Copying interactive provenance notebooks"
 cp -R www/notebooks/. _site/notebooks/
@@ -97,7 +90,6 @@ if [[ -d _site/tools ]]; then
     s#href="\./about\.html"#href="../about.html"#g;
     s#href="\./benchmarks\.html"#href="../benchmarks.html"#g;
     s#href="\./data\.html"#href="../data.html"#g;
-    s#href="\./start\.html"#href="../start.html"#g;
     s#href="\./readings\.html"#href="../readings.html"#g;
     s#href="\./arxiv\.html"#href="../arxiv.html"#g;
     s#href="\./workshops\.html"#href="../workshops.html"#g;
@@ -111,7 +103,7 @@ if [[ -d _site/tools ]]; then
   '
 
   if grep -R -n -E \
-    'href="\./(about|benchmarks|data|start|readings|arxiv|workshops|submit|submit-benchmark|submit-resource|submit-workshop)\.html"' \
+    'href="\./(about|benchmarks|data|readings|arxiv|workshops|submit|submit-benchmark|submit-resource|submit-workshop)\.html"' \
     _site/tools; then
     echo "error: assembled tool pages retain root-relative navigation links" >&2
     exit 1
