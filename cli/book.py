@@ -29,46 +29,6 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
 
-from cli.card import (
-    CARD_SCHEMA_PATH,
-    CARD_SCHEMA_PATHS,
-    CARD_SCHEMA_VERSION,
-    Finding,
-    _card_json_path,
-    _card_schema_message,
-    _card_v2_semantic_findings,
-    card_validation_findings,
-    migrate_v1_1_to_v2_draft,
-    register_card_commands,
-    run_card_check,
-)
-from cli.workbench import (
-    DOCKER_IMAGE,
-    LAB_MAPPING,
-    NANOCHIP_ROOT,
-    _run_in_docker,
-    agent_app,
-    agent_inspect,
-    agent_models,
-    agent_run,
-    cockpit_cmd,
-    docker_app,
-    docker_build,
-    docker_demo,
-    docker_lab,
-    docker_run_cmd,
-    lab_app,
-    lab_demo,
-    lab_experiment,
-    lab_list,
-    lab_play,
-    lab_run,
-    lab_tutorial,
-    referee_app,
-    referee_check,
-    referee_red_team,
-)
-
 
 def _find_repo_root() -> Path:
     here = Path(__file__).resolve()
@@ -96,7 +56,6 @@ LOG_DIR = BUILD_DIR / "logs"
 DEFAULT_REVIEW_WORKBENCH = ROOT.parent.parent / "PaperReviewWorkbench"
 LOOP_DIR = ROOT / ".arch2" / "reviews" / "loop"
 DEFAULT_GEMINI_MODEL = "gemini-3.1-pro-preview"
-# CARD_SCHEMA_* imported from cli.card
 
 DEFAULT_LOOP_CONCEPTS = (
     "Architecture 2.0",
@@ -127,7 +86,7 @@ console = Console()
 
 app = typer.Typer(
     name="arch2",
-    help="Architecture 2.0: Principles of AI-Native System and Chip Design CLI & Workbench.",
+    help="Architecture 2.0: Principles of AI-Native System and Chip Design CLI.",
     invoke_without_command=True,
     rich_markup_mode="rich",
 )
@@ -143,11 +102,6 @@ check_app = typer.Typer(
 )
 validate_app = typer.Typer(
     help="Validate source files without requiring a render.",
-    no_args_is_help=True,
-    rich_markup_mode="rich",
-)
-migrate_app = typer.Typer(
-    help="Create explicit migration drafts for versioned artifacts.",
     no_args_is_help=True,
     rich_markup_mode="rich",
 )
@@ -176,7 +130,6 @@ generate_app = typer.Typer(
     no_args_is_help=True,
     rich_markup_mode="rich",
 )
-# Workbench sub-apps imported from cli.workbench
 
 
 def print_arch2_welcome() -> None:
@@ -192,7 +145,7 @@ def print_arch2_welcome() -> None:
     )
 
     circuit_top = "[dim]  [1. FORMULATE] ══► [2. EXPLORE] ══► [3. IMPLEMENT] ══► [4. EVALUATE][/dim]"
-    circuit_bot = "[dim]  [NANOCHIP/KPU] ◄══ [RETURN ARROWS] ◄══ [5. INTERPRET] ══► [6. COMMIT][/dim]"
+    circuit_bot = "[dim]  [DESIGN LOOP]  ◄══ [RETURN ARROWS] ◄══ [5. INTERPRET] ══► [6. COMMIT][/dim]"
 
     text = (
         f"{circuit_top}\n"
@@ -200,7 +153,7 @@ def print_arch2_welcome() -> None:
         f"{circuit_bot}\n\n"
         "  [bold white]ARCHITECTURE 2.0: PRINCIPLES OF AI-NATIVE SYSTEM AND CHIP DESIGN[/bold white]\n"
         "  [dim cyan]Harvard Edge Computing Lab[/dim cyan] [dim]•[/dim] [dim white]Vijay Janapa Reddi[/dim white]\n"
-        "  [dim]Synthesis Lectures on Computer Architecture • Companion Workbench: nanochip (MoonshotAI/nano-kpu)[/dim]"
+        "  [dim]Synthesis Lectures on Computer Architecture[/dim]"
     )
 
     console.print()
@@ -220,49 +173,19 @@ def print_arch2_welcome() -> None:
     t.add_column("Target Purpose / Audience", justify="left", style="dim white")
 
     t.add_row(
-        "🖥️ X-Ray Cockpit",
-        "./arch2 cockpit",
-        "Launch the live 6-stage X-Ray Cockpit on MoonshotAI/nano-kpu (Kimi K3)",
-    )
-    t.add_row(
-        "🎬 Keynote Trajectory",
-        "./arch2 tutorial",
-        "Step through the 5-turn Kimi K3 co-design trajectory & 3 return arrows",
-    )
-    t.add_row(
-        "🔬 6-Stage Loop Labs",
-        "./arch2 lab run all",
-        "Run all 6 lifecycle labs (Formulate, Explore, Implement, Evaluate, Interpret, Commit)",
-    )
-    t.add_row(
-        "💥 Break the Harness",
-        "./arch2 lab run 04 --mode break",
-        "Trigger adversarial failures ($fread, 2x DRAM stall, +96K-gate demux bloat)",
-    )
-    t.add_row(
-        "🤖 Closed-Loop Agent",
-        "./arch2 agent run",
-        "Run 6-stage loop with Kimi K3 / Claude / Gemini / Reference proposer",
-    )
-    t.add_row(
-        "🛡️ Silicon Referees",
-        "./arch2 referee check",
-        "Run live Verilator + Yosys Nangate45 STA + fxmodel bit-exact referees",
-    )
-    t.add_row(
-        "📋 Design-Loop Card",
-        "./arch2 validate card nanochip/cards/nano-kpu-study-card.yaml",
-        "Validate the v2.0 Design-Loop Card & SHA-256 bound evidence receipts",
-    )
-    t.add_row(
         "📖 Monograph Authoring",
         "./arch2 book build",
         "Render manuscript (HTML, PDF, EPUB) and run compiler quality gates",
     )
     t.add_row(
+        "✅ Quality Gates",
+        "./arch2 check precommit",
+        "Run manuscript prose, citation, figure, and source checks",
+    )
+    t.add_row(
         "🩺 System Diagnostics",
         "./arch2 doctor",
-        "Verify Verilator, Yosys, Nangate45/SKY130 Liberty & manuscript tools",
+        "Verify Quarto, EPUBCheck, Python, and manuscript build tools",
     )
 
     console.print(t)
@@ -301,7 +224,7 @@ def main(
         help="Finding output format. Use json or ndjson for machine repair.",
     ),
 ) -> None:
-    """Architecture 2.0: Principles of AI-Native System and Chip Design CLI & Workbench."""
+    """Architecture 2.0: Principles of AI-Native System and Chip Design CLI."""
     global _finding_format
     _finding_format = output_format
 
@@ -311,14 +234,6 @@ def main(
 
 
 # Primary Top-Level Modalities
-app.add_typer(agent_app, name="agent", rich_help_panel="Interactive Workbench & Demos")
-app.add_typer(lab_app, name="lab", rich_help_panel="Interactive Workbench & Demos")
-app.add_typer(
-    referee_app, name="referee", rich_help_panel="Interactive Workbench & Demos"
-)
-app.add_typer(
-    docker_app, name="docker", rich_help_panel="Interactive Workbench & Demos"
-)
 app.add_typer(book_app, name="book", rich_help_panel="Synthesis Lecture Manuscript")
 
 # Sub-Typer Hierarchy under book_app
@@ -327,7 +242,6 @@ book_app.add_typer(
     validate_app, name="validate", rich_help_panel="Audits & Quality Gates"
 )
 book_app.add_typer(generate_app, name="generate", rich_help_panel="Asset Generation")
-book_app.add_typer(migrate_app, name="migrate", rich_help_panel="Asset Generation")
 book_app.add_typer(verify_app, name="verify", rich_help_panel="Verification & Proofs")
 book_app.add_typer(layout_app, name="layout", rich_help_panel="Layout & Typography")
 book_app.add_typer(review_app, name="review", rich_help_panel="Review Loops")
@@ -337,7 +251,6 @@ book_app.add_typer(loop_app, name="loop", rich_help_panel="Review Loops")
 app.add_typer(check_app, name="check", hidden=True)
 app.add_typer(validate_app, name="validate", hidden=True)
 app.add_typer(generate_app, name="generate", hidden=True)
-app.add_typer(migrate_app, name="migrate", hidden=True)
 app.add_typer(verify_app, name="verify", hidden=True)
 app.add_typer(layout_app, name="layout", hidden=True)
 app.add_typer(review_app, name="review", hidden=True)
@@ -10544,50 +10457,13 @@ def loop_section(
 @app.command("doctor", rich_help_panel="System Diagnostics")
 @book_app.command("doctor", rich_help_panel="System Diagnostics")
 def doctor() -> None:
-    """Show tool availability for the manuscript build and EDA workbench."""
+    """Show tool availability for the manuscript build."""
     checks = [
         ("quarto", ["quarto", "--version"], "Manuscript typesetting engine"),
         ("epubcheck", ["epubcheck", "--version"], "EPUB validator"),
         ("rsvg-convert", ["rsvg-convert", "--version"], "SVG to PDF rasterizer"),
         ("pdftotext", ["pdftotext", "-v"], "PDF text extractor for audits"),
         ("python", [sys.executable, "--version"], "Python interpreter"),
-        ("docker", ["docker", "--version"], "Container runtime for zero-install EDA"),
-        ("yosys", ["yosys", "-V"], "Open-source RTL synthesis (optional; in docker)"),
-        (
-            "iverilog",
-            ["iverilog", "-V"],
-            "Verilog simulation & equivalence (optional; in docker)",
-        ),
-        (
-            "scalesim",
-            [sys.executable, "-c", "import scalesim; print(scalesim.__name__)"],
-            "Systolic accelerator simulator",
-        ),
-        (
-            "riscv-gcc",
-            [
-                next(
-                    (
-                        c
-                        for c in [
-                            "riscv64-unknown-elf-gcc",
-                            "riscv64-linux-gnu-gcc",
-                            "riscv32-unknown-elf-gcc",
-                            "riscv-none-elf-gcc",
-                        ]
-                        if shutil.which(c) is not None
-                    ),
-                    "riscv64-unknown-elf-gcc",
-                ),
-                "--version",
-            ],
-            "RISC-V cross-compiler (optional; in docker)",
-        ),
-        (
-            "ollama",
-            ["ollama", "list"],
-            "Local open-weights AI agent runner (optional; zero keys needed)",
-        ),
     ]
     table = Table(
         title="Architecture 2.0: System & Toolchain Diagnostics", box=box.ROUNDED
@@ -10596,15 +10472,10 @@ def doctor() -> None:
     table.add_column("Status", justify="center")
     table.add_column("Role / Detail")
     for name, cmd, role in checks:
-        if shutil.which(cmd[0]) is None and not (
-            name == "scalesim" and cmd[0] == sys.executable
-        ):
-            status = (
-                "[yellow]optional (use docker)[/yellow]"
-                if "optional" in role
-                else "[red]missing[/red]"
+        if shutil.which(cmd[0]) is None:
+            table.add_row(
+                name, "[red]missing[/red]", f"{role} (not found on host PATH)"
             )
-            table.add_row(name, status, f"{role} (not found on host PATH)")
             continue
         proc = _run(cmd, capture=True)
         status = (
@@ -10616,53 +10487,12 @@ def doctor() -> None:
         detail = output.splitlines()
         first_line = detail[0] if detail else role
         table.add_row(name, status, first_line[:60])
-    nangate_lib = (
-        ROOT
-        / "nanochip"
-        / "kpu"
-        / "harness"
-        / "lib"
-        / "NangateOpenCellLibrary_typical.lib"
-    )
-    sky130_lib = (
-        ROOT
-        / "nanochip"
-        / "kpu"
-        / "harness"
-        / "lib"
-        / "sky130_fd_sc_hd__tt_025C_1v80.lib"
-    )
-    verilator_bin = shutil.which("verilator")
-    table.add_row(
-        "verilator",
-        "[green]ok[/green]" if verilator_bin else "[yellow]missing[/yellow]",
-        "Fast C++ RTL cycle simulator for nanochip/kpu (msh_chip_top)",
-    )
-    table.add_row(
-        "nangate45 liberty",
-        "[green]ok[/green]" if nangate_lib.exists() else "[yellow]missing[/yellow]",
-        f"Nangate 45nm Open Cell Library ({nangate_lib.name})"
-        if nangate_lib.exists()
-        else "Nangate 45nm Liberty timing model",
-    )
-    table.add_row(
-        "sky130 liberty",
-        "[green]ok[/green]" if sky130_lib.exists() else "[yellow]optional[/yellow]",
-        f"SkyWater 130nm HD Liberty model ({sky130_lib.name})"
-        if sky130_lib.exists()
-        else "SkyWater 130nm HD Liberty timing model",
-    )
     table.add_row(
         "monograph PDF",
         "[green]ok[/green]" if PDF_PATH.exists() else "[dim]missing[/dim]",
         _relative(PDF_PATH),
     )
     console.print(table)
-
-
-validate_card, migrate_card = register_card_commands(validate_app, migrate_app)
-app.command("cockpit", rich_help_panel="Interactive Workbench & Demos")(cockpit_cmd)
-app.command("tutorial", rich_help_panel="Interactive Workbench & Demos")(lab_tutorial)
 
 
 def run_cli() -> None:

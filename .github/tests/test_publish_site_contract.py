@@ -13,29 +13,6 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW_PATH = ROOT / ".github" / "workflows" / "publish-site.yml"
 VALIDATE_WORKFLOW_PATH = ROOT / ".github" / "workflows" / "validate.yml"
-REPLAY_ASSETS = (
-    (
-        "card/examples/array-study-v2.yaml",
-        "examples/design-loop-cards/array-study-v2.yaml",
-    ),
-    (
-        "card/examples/replay-environment.json",
-        "examples/design-loop-cards/replay-environment.json",
-    ),
-    ("card/examples/replay.py", "examples/design-loop-cards/replay.py"),
-    (
-        "card/examples/workloads/illustrative-conv-layer-set-v1.json",
-        "examples/design-loop-cards/workloads/illustrative-conv-layer-set-v1.json",
-    ),
-    (
-        "card/examples/evidence/illustrative-array-summary-16x16.json",
-        "examples/design-loop-cards/evidence/illustrative-array-summary-16x16.json",
-    ),
-    (
-        "card/examples/evidence/illustrative-array-summary-32x8.json",
-        "examples/design-loop-cards/evidence/illustrative-array-summary-32x8.json",
-    ),
-)
 REGISTRY_SNAPSHOT = "tools/snapshots/registry-2026-07-14.yml"
 
 
@@ -61,28 +38,6 @@ class PublishSiteContractTests(unittest.TestCase):
             for step in guard_steps
             if step["name"] == "Authorize publish ref"
         )
-
-    def test_replay_packet_assets_are_required_in_source_and_publish_payload(
-        self,
-    ) -> None:
-        source_steps = self.validate_workflow["jobs"]["render"]["steps"]
-        source_script = next(
-            step["run"]
-            for step in source_steps
-            if step["name"] == "Validate public artifact sources"
-        )
-        publish_steps = self.workflow["jobs"]["build"]["steps"]
-        publish_script = next(
-            step["run"]
-            for step in publish_steps
-            if step["name"] == "Validate Pages payload"
-        )
-
-        for source_path, site_path in REPLAY_ASSETS:
-            self.assertIn(f"test -f {source_path}", source_script)
-            self.assertIn(f"test -f _site/{site_path}", publish_script)
-        self.assertNotIn("scale-sim-summary", source_script)
-        self.assertNotIn("scale-sim-summary", publish_script)
 
     def test_frozen_registry_snapshot_is_required_in_source_and_publish_payload(
         self,

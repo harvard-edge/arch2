@@ -1,4 +1,4 @@
-"""Architecture 2.0 CLI package (`book`, `card`, `workbench`)."""
+"""Architecture 2.0 CLI package (`book`)."""
 
 from __future__ import annotations
 

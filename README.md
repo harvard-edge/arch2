@@ -3,10 +3,9 @@
 *Principles of AI-Native System and Chip Design*
 
 <p align="center">
-  <a href="https://arch2.mlsysbook.ai/start.html"><b>Start with the card</b></a> ·
   <a href="https://arch2.mlsysbook.ai"><b>Website</b></a> ·
   <a href="https://arch2.mlsysbook.ai/book/"><b>Synthesis lecture</b></a> ·
-  <a href="nanochip/README.md"><b>Nanochip Labs</b></a> ·
+  <a href="https://arch2.mlsysbook.ai/data.html"><b>Empirical data</b></a> ·
   <a href="https://arch2.mlsysbook.ai/tools/"><b>Tool registry</b></a> ·
   <a href="https://arch2.mlsysbook.ai/readings.html"><b>Readings</b></a> ·
   <a href="https://arch2.mlsysbook.ai/workshops.html"><b>Workshops</b></a> ·
@@ -24,12 +23,11 @@ carry system intent through real tools to a supported architecture result, and
 of holding them to an architecture-grade evidence standard. Deciding where AI
 earns its place, and what evidence its use must produce, is that discipline's
 first test. This public research and teaching project develops that discipline through a
-synthesis lecture, companion labs, community resources, and a versioned
-design-loop card.
+synthesis lecture, empirical studies, and community resources.
 
 > [!IMPORTANT]
 > **Work in progress.** This material is under active development.
-> Arguments, terminology, examples, labs, and machine-readable interfaces may
+> Arguments, terminology, examples, and machine-readable interfaces may
 > change as evidence and reader feedback improve. Tagged releases are stable
 > snapshots; if you cite or build on the project, record the version you used.
 > Corrections and technically grounded disagreement are welcome.
@@ -37,9 +35,7 @@ design-loop card.
 AI can assist across an architecture study, from framing a question and
 constructing alternatives to testing mechanisms and defending a bounded
 recommendation. A design loop organizes that work around architectural state,
-tool feedback, evidence, and human judgment. The card records the question,
-inputs, tool runs, results, and decision for one study; it does not define the
-discipline.
+tool feedback, evidence, and human judgment.
 
 Architecture 2.0 is part of the [mlsysbook.ai](https://mlsysbook.ai) family.
 
@@ -47,10 +43,8 @@ Architecture 2.0 is part of the [mlsysbook.ai](https://mlsysbook.ai) family.
 
 | If you want to... | Go here |
 | --- | --- |
-| Draft and validate a context-profile design-loop card in 30 minutes | [Start workflow](https://arch2.mlsysbook.ai/start.html) |
-| Run the 6-stage AI-native design loop and X-Ray Cockpit on `nanochip` (`MoonshotAI/nano-kpu`) | [Nanochip companion labs](nanochip/README.md) |
-| Download the machine-checkable blank card | [YAML template](https://arch2.mlsysbook.ai/design-loop-card/template.yaml) |
 | Read the core argument | [Architecture 2.0 synthesis lecture](https://arch2.mlsysbook.ai/book/) |
+| Inspect empirical datasets, study receipts, and interactive notebooks | [Empirical data](https://arch2.mlsysbook.ai/data.html) |
 | Find tools, simulators, benchmarks, datasets, and loop infrastructure | [Tool registry](https://arch2.mlsysbook.ai/tools/) |
 | Orient yourself with papers, posts, talks, and datasets | [Reading list](https://arch2.mlsysbook.ai/readings.html) |
 | Find venues where this work is being discussed | [Workshops](https://arch2.mlsysbook.ai/workshops.html) |
@@ -81,7 +75,6 @@ The public site connects the following maintained surfaces.
 | Surface | Role |
 | --- | --- |
 | **Synthesis lecture** | Develops the discipline of building AI-native design systems and holding them to an architecture-grade evidence standard. |
-| **Design-loop card** | A versioned twelve-field review record with machine-checkable claims, evidence, independent profiles, replay, and decision rights. |
 | **Empirical studies** | Empirical research tracks, datasets, and simulator-backed study records supporting the synthesis lecture. |
 | **Tool registry** | A maintained index of simulators, proxy models, verification harnesses, benchmarks, datasets, and data representations, each tied to a role in an architecture design loop. |
 | **Reading list** | A curated path through papers, SIGARCH posts, talks, datasets, and workshop writeups. |
@@ -93,8 +86,8 @@ The public site connects the following maintained surfaces.
 | Path | What it contains |
 | --- | --- |
 | [`book/`](book/) | Quarto book project: config and render machinery at the root, manuscript under [`book/contents/`](book/contents/) (see [REPO-LAYOUT.md](.github/REPO-LAYOUT.md)). |
-| [`nanochip/`](nanochip/) and [`data/studies/`](data/studies/) | The 6-stage AI-native design-loop workbench (`MoonshotAI/nano-kpu`), 9-lab cumulative laboratory, X-Ray Cockpit, empirical studies, and execution artifacts. |
-| [`card/`](card/) | Human-readable templates (`card/templates/`), machine-checkable schemas (`card/schemas/`), and completed example cards with replay packets (`card/examples/`). |
+| [`data/studies/`](data/studies/) | Empirical studies, replay scripts, and execution artifacts supporting the synthesis lecture. |
+| [`slides/`](slides/) | Lecture, talk, and workshop slide decks. |
 | [`www/`](www/) and [`tools/`](tools/) | Source for the project site, community resources, and tool registry. |
 | [`data/datasets/`](data/datasets/) | Source notes, provenance records, and dataset samples. |
 
