@@ -788,6 +788,26 @@ The prospective Lighthouse mapping study makes the distinction concrete. Its wor
 
 Within those preserved constraints, the chosen encoding bounds what a method can modify. A tile-size vector permits changes within a schedule template, whereas a dependency graph can support changes to operation ordering or fusion, provided the compiler has transformations that preserve the required computation. This distinguishes *parametric changes*, which select values within a prescribed template, from *structural changes*, which alter components or their relationships. The boundary depends on the generator: alternative pipeline depths or topologies can themselves be parameters if the generator already supports them.
 
+```{python}
+#| echo: false
+import csv
+from pathlib import Path
+import _python.plots as _uart_plots
+
+_uart_data = Path(_uart_plots.__file__).resolve().parents[2] / "data/studies/29-opentitan-uart-depths/derived/depths.csv"
+with _uart_data.open(newline="") as _uart_file:
+    _uart_rows = {row["stage"]: row for row in csv.DictReader(_uart_file)}
+uart_sample_rx = int(_uart_rows["sample"]["rx_bytes"])
+uart_split_tx = int(_uart_rows["split"]["tx_bytes"])
+uart_prod_rx = int(_uart_rows["production"]["rx_bytes"])
+```
+
+OpenTitan’s Earl Grey engineering sample used one RTL constant for the receive and transmit queues in its universal asynchronous receiver/transmitter (UART). The receive queue had to hold `{python} uart_sample_rx` bytes. Could a search over the shared constant reduce transmit storage while preserving the required receive capacity? Every choice would keep the two depths equal (@fig-opentitan-uart-depths).
+
+![**OpenTitan’s production UART used unequal queue depths.** Arrows connect successive queue configurations recorded in the RTL. The dashed line marks the original equal-depth constraint [@OpenTitanUARTTxDepth2024; @OpenTitanUARTRxDepth2024; @OpenTitanEarlGreyM6]](images/fig-opentitan-uart-depths){#fig-opentitan-uart-depths width="76%" fig-alt="Scatter plot of receive and transmit queue capacities in bytes. From the engineering sample on the equal-depth diagonal, the first revision moves down as transmit capacity falls. The next moves left as receive capacity falls, reaching the production configuration."}
+
+The engineers gave each queue its own depth setting. They could then cut transmit capacity to `{python} uart_split_tx` bytes while preserving receive capacity. Reducing the receive queue itself required a different decision. After consulting customers, the team set it to `{python} uart_prod_rx` bytes for production. An optimizer given only the original constant could neither express the asymmetric design nor establish that customers would accept the smaller receive queue.
+
 Even a parameter change has dependencies beyond its scalar value. Changing cache capacity can require a new SRAM bank organization, wrapper instantiation, and matching hierarchical paths in timing and power constraints, so an encoding that exposes only capacity hides the work needed to construct the candidate. Likewise, a schedule edit changes generated code and can invalidate the trace used to estimate memory traffic or switching activity. These dependency links tell the system which observations to refresh after an action.
 
 Alongside those dependency links, the numerical encoding of a parameter determines how a method compares candidate values computationally. A linear capacity feature emphasizes absolute differences, while a logarithmic feature, such as the $\log_2$ cache sizes in one regression study of microarchitectural performance [@LeeBrooks2006RegressionModeling], emphasizes relative changes. Neither establishes whether a proposed capacity can be built. A schema indexed by supported SRAM organizations can restrict proposals to available implementations, while a method that proposes a new organization needs a path to the tools that will construct and check it. Representation therefore determines both how candidates are compared computationally and which candidates can reach evaluation.

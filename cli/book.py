@@ -7417,6 +7417,15 @@ CMOS_ABBREVIATIONS: dict[str, tuple[str, bool, str, str, str, str, bool]] = {
         r"Serial\ AT(?:A|\ Attachment)",
         True,
     ),
+    "UART": (
+        "universal asynchronous receiver/transmitter",
+        False,
+        "a",
+        "hardware",
+        "A peripheral that sends and receives serial data using separate transmit and receive paths without a shared clock.",
+        r"universal\ asynchronous\ receiver/transmitter",
+        False,
+    ),
     "UCIe": (
         "Universal Chiplet Interconnect Express",
         True,

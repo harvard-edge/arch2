@@ -31,3 +31,5 @@ workloads, years, and mitigation bundles.
 The `.pdf` files beside active SVG sources are generated print companions.
 
 Generated diagram bundles include SVG, PDF, and 300 DPI PNG companions.
+
+The accumulator-range figure pairs AMD's out-of-context FPGA resource counts with a numerical counterexample from its operator specification. Rebuild `fig-ch07-accumulator-range` with `data/studies/30-amd-accumulator-range/plot.py`.

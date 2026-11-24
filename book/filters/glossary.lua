@@ -138,6 +138,7 @@ local acronyms = {
   ["TNS"] = "total negative slack: The sum of negative endpoint slacks for a specified timing analysis, counting only the worst violation at each endpoint.",
   ["TPU"] = "Tensor Processing Unit: A custom-developed application-specific integrated circuit engineered by Google specifically for accelerating machine learning training and inference workloads.",
   ["TSO"] = "Total Store Order: A hardware memory consistency model guaranteeing that store operations from a given thread appear in program order to all processors.",
+  ["UART"] = "universal asynchronous receiver/transmitter: A peripheral that sends and receives serial data using separate transmit and receive paths without a shared clock.",
   ["UCIe"] = "Universal Chiplet Interconnect Express: An open industry standard defining die-to-die physical, protocol, and software connectivity for 2.5D and 3D multi-chiplet integration.",
   ["UPF"] = "Unified Power Format: The standard declarative language (IEEE 1801) specifying power intent, power domains, isolation cells, level shifters, and power switches for low-power design, verification, and implementation.",
   ["VCD"] = "value change dump: An ASCII-based industry standard waveform file format capturing signal value transitions during digital logic simulation.",

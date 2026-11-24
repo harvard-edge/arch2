@@ -65,6 +65,30 @@ The requirements of our prospective Lighthouse subsystem illustrate why these ch
 
 Passing an isolation check, for example, does not establish that simultaneous power-domain wakeup avoids voltage droop. A power-integrity solver needs switching activity and a power-network model to evaluate that risk, while a thermal solver addresses heat flow.
 
+```{python}
+#| echo: false
+import csv as _amd_csv
+from pathlib import Path as _AMDPath
+import _python.plots as _amd_plots
+
+_amd_study = _AMDPath(_amd_plots.__file__).resolve().parents[2] / "data/studies/30-amd-accumulator-range"
+with (_amd_study / "observations.csv").open(encoding="utf-8") as _amd_file:
+    _amd_pairs = list(_amd_csv.DictReader(_amd_file))
+_amd_double = [row for row in _amd_pairs if row["precision"] == "Double"]
+_amd_ratios = [int(row["full_luts"]) / int(row["quarter_luts"]) for row in _amd_double]
+amd_lut_lo, amd_lut_hi = f"{min(_amd_ratios):.2f}", f"{max(_amd_ratios):.2f}"
+_amd_kintex = next(row for row in _amd_double if row["device"] == "xc7k70t")
+amd_full_msb = int(_amd_kintex["full_input_msb"])
+amd_reduced_msb = int(_amd_kintex["quarter_input_msb"])
+amd_test_exponent = amd_reduced_msb + 1
+```
+
+Suppose an architect needs to save lookup tables (LUTs) on a field-programmable gate array (FPGA). An optimizer proposes a smaller accumulator with the same floating-point input and output formats. What numerical behavior must the replacement preserve? For the double-precision pairs in @fig-ch07-accumulator-range, AMD reports that the full-range cores use `{python} amd_lut_lo` to `{python} amd_lut_hi` times as many LUTs as their reduced-range counterparts when Vivado implements each core in isolation [@AMDFloatingPointResources2025].
+
+![**Accumulators with identical ports can disagree on a finite input.** (a) Full-range to reduced-range LUT ratios for matched FPGA implementations. (b) Kintex-7 resource counts and the output specified for the first summand in a fresh accumulation [@AMDFloatingPointResources2025; @AMDFloatingPointPG060].](images/fig-ch07-accumulator-range){#fig-ch07-accumulator-range width="100%" fig-alt="Dot plot of full-range to reduced-range lookup-table ratios by device and port precision. The largest ratios occur at double precision. A companion table identifies a finite input that only the full-range Kintex design can accumulate."}
+
+Both cores accumulate in fixed point behind their floating-point ports. In the Kintex-7 pair, the highest permitted input-bit position is `{python} amd_full_msb` for full range and `{python} amd_reduced_msb` for reduced range [@AMDFloatingPointResources2025; @AMDFloatingPointPG060]. Start a fresh accumulation with a single summand equal to two raised to the power of `{python} amd_test_exponent`. The product guide specifies that the full-range core returns that input unchanged and the reduced core returns a not-a-number (NaN) result [@AMDFloatingPointPG060]. If the workload admits this input and requires a finite sum, the smaller core fails that requirement. To qualify the smaller block for a restricted workload, the architect must also bound the partial sums and check how much error truncation at the low end permits.
+
 Timing illustrates the same boundary within one tool. In a simplified edge-triggered, single-clock circuit, let $T_{\text{arr,max}}$ be the latest data arrival relative to the launch edge, including clock-to-Q and data-path delays. With clock period $T_{\text{clk}}$, setup time $t_{\text{setup}}$, positive skew $t_{\text{skew}}$ when the capture clock arrives later, and uncertainty margin $t_{\text{uncertainty}}$, the setup check requires
 
 $$

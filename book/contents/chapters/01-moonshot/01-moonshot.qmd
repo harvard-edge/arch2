@@ -156,6 +156,25 @@ To serve that software, the compute organization might divide work among vector 
 
 Memory choices connect these software decisions to area and power. A baseline might combine private caches, a shared last-level cache, and tightly coupled memory (TCM) scratchpads.[^fn-tcm-scratchpad-c01] Larger caches can cut off-chip DRAM traffic at the cost of die area and leakage power, whereas a scratchpad gives software more control over data movement when tile schedules amortize transfer overhead. Neither choice can therefore be judged from the memory block alone. The 3\ W accounting boundary must include the affected data movement, and a thermal model must establish whether the package can dissipate the heat for the required duration, because the same power is harder to dissipate in a passively cooled eyeglass temple than in a tethered pack or actively cooled headset.[^fn-xr-glasses-thermal-c01]
 
+Google’s Pixel 7 Pro illustrates how a surface-temperature limit can reach the compute engine. As the estimated temperature of the phone’s surface rises, its default Android 14 thermal policy requests successively lower clock settings for the tensor processing unit (TPU). Other sensors can also request stronger cooling (@fig-pixel-thermal-policy).
+
+![**The Pixel’s cooling policy requests lower TPU clock settings as the surface warms.** The staircase follows the estimated surface temperature on the way up. Asterisks mark requests with no corresponding named frequency in the phone’s report of time spent at each clock setting [@GooglePixel7ProThermal2023; @GooglePixel7ProKernel2023; @GooglePixel7ProPowerStats2023].](images/fig-pixel-thermal-policy){#fig-pixel-thermal-policy width="3.6in" fig-alt="Step chart of the Pixel 7 Pro thermal policy. The requested clock decreases in four steps as the estimated surface temperature rises. Asterisks mark the second and fourth drops."}
+
+```{python}
+#| echo: false
+import csv
+from pathlib import Path
+import _python.plots as arch2_plots
+
+pixel_policy = (Path(arch2_plots.__file__).resolve().parents[2]
+                / "data/studies/31-pixel-thermal-policy/policy.csv")
+with pixel_policy.open(encoding="utf-8") as policy_file:
+    pixel_example = next(row for row in csv.DictReader(policy_file)
+                         if not row["named_residency_bin"])
+```
+
+At `{python} pixel_example["rising_skin_deg_c"]`\ °C, for example, the phone requests the equivalent of `{python} pixel_example["policy_mhz_equivalent"]`\ MHz. Its power report has no named entry for that request, so the report alone cannot tell us how long the TPU ran at that clock. A Lighthouse test harness would need to record the accelerator’s operating clock alongside frame completion times to identify frames that miss their deadlines while the accelerator runs at a reduced clock.
+
 Evaluating those area, power, and timing trade-offs in silicon requires making the physical implementation assumptions concrete. Calling a process "3\ nm-class" names a technology generation; synthesis and place-and-route tools need a particular process design kit (PDK)[^fn-pdk-c01] and characterized standard cell libraries.[^fn-liberty-corners-c01] These determine which circuits can be built and how they behave across process, voltage, and temperature conditions. Functional behavior, bus protocol compliance, clock-domain crossings, and power-state transitions then require checks appropriate to the selected implementation.
 
 [^fn-abi-c01]: **Application binary interface (ABI)**: While an ISA specifies machine instruction semantics, the ABI governs runtime conventions including caller- versus callee-saved register allocation, parameter passing, and stack alignment. These conventions set how much register state a function call must preserve. Operating system context switches are a separate cost, governed by how much architectural state the ISA defines (for example, the vector register file) and by whether the kernel saves it eagerly or lazily.
