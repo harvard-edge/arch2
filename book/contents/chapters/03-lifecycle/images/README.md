@@ -2,7 +2,7 @@
 
 Active hand-authored figures:
 
-- `fig-ontology-loop`: six lifecycle responsibilities and their repair paths.
+- `fig-ontology-loop`: seven lifecycle responsibilities and their repair paths.
 - `fig-design-loop`: an iterative architecture study connected to its question and decision.
 - `fig-lifecycle-interaction-protocol`: sequence protocol diagram showing time-ordered message flows across Human Architect, AI Orchestrator, Execution Harness, Verification Engines, and Commitment Authority.
 - `fig-structured-layer-above-rtl`: missing structured layer between tacit architecture reasoning and executable implementation flows.
