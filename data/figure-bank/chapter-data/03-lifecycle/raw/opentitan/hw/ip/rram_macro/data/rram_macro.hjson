@@ -1,0 +1,289 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+
+{
+  name:               "rram_macro",
+  human_name:         "RRAM macro",
+  one_line_desc:      "Open-source emulation model of the RRAM macro",
+  one_paragraph_desc: '''
+  Open-source emulation model of the RRAM macro.
+  It supports a large data array and a small info array that are both emulated with prim_ram_1p.
+  It supports read and write commands.
+  Each read command returns 128b of data stored at a specific address in the RRAM.
+  The write command writes 128b of data to a store buffer which is emulated with a FIFO and writes
+  the content of the FIFO to the RRAM data or info array once the wr_last signal is set.
+  '''
+  // Unique comportable IP identifier defined under KNOWN_CIP_IDS in the regtool.
+  cip_id:             "46",
+  design_spec:        "../doc",
+  dv_doc:             "../doc/dv"
+  hw_checklist:       "../doc/checklist",
+  sw_checklist:       "/sw/device/lib/dif/dif_rram_macro",
+  revisions: [
+      {
+          version:            "0.1.0",
+          life_stage:         "L1",
+          design_stage:       "D0",
+          verification_stage: "V0",
+      },
+  ]
+  clocking: [
+    {clock: "clk_i", reset: "rst_ni", primary: true},
+  ]
+  bus_interfaces: [
+    { protocol: "tlul", direction: "device", name: "prim"}
+  ],
+
+  scan: "true",       // Enable `scanmode_i` port
+  scan_en: "true",    // Enable `scan_en_i` port
+  scan_reset: "true", // Enable `scan_rst_ni` port
+
+  param_list: [
+    // written by topgen
+    { name:    "TotalDataPages",
+      desc:    "Total number of data pages",
+      type:    "int"
+      default: "4096",
+      expose:  "true"
+    },
+    { name:    "DataWidth",
+      desc:    "RRAM word data width",
+      type:    "int"
+      default: "128",
+      expose:  "true"
+    },
+    { name:    "WordsPerPage",
+      desc:    "Number of words per page",
+      type:    "int"
+      default: "32",
+      expose:  "true"
+    },
+    { name:    "TotalInfoPages",
+      desc:    "Total number of info pages",
+      type:    "int"
+      default: "8",
+      expose:  "true"
+    },
+    { name:    "MaxWrWords",
+      desc:    "Maximum number of words per write",
+      type:    "int"
+      default: "32",
+      expose:  "true"
+    },
+  ],
+
+  inter_signal_list: [
+    { struct:  "rram_macro",
+      package: "rram_ctrl_pkg",
+      type:    "req_rsp"
+      act:     "rsp"
+      name:    "rram_macro"
+    },
+    { struct:  "lc_tx",
+      package: "lc_ctrl_pkg",
+      type:    "uni"
+      act:     "rcv"
+      name:    "lc_nvm_debug_en"
+    },
+    { struct:  "jtag",
+      type:    "req_rsp",
+      name:    "jtag",
+      act:     "rsp",
+      package: "jtag_pkg",
+      desc:    "JTAG signals for the RRAM TAP."
+    },
+    // RRAM analog port - directly wired to top pad
+    { struct:  ""
+      type:    "io"
+      name:    "rram_analog"
+      act:     "none"
+      default: "'0"
+      package: "",
+    }
+    { struct:  "logic",
+      type:    "uni",
+      name:    "rram_analog_pd_en",
+      act:     "req",
+      package: ""
+      desc:    '''
+               Pull-down enable for the RRAM_ANALOG pad.
+               It is set unless lc_nvm_debug_en is On.
+               '''
+    }
+  ]
+
+  regwidth: "32",
+  registers: {
+    prim: [
+      { name: "CSR0",
+        desc: "Vendor-specific register.",
+        swaccess: "rw",
+        hwaccess: "hro",
+        fields: [
+          { bits: "3:0",
+            name: "field0",
+            mubi: true,
+            desc: "Vendor-specific field.",
+            resval: "false",
+            tags: ["excl:CsrAllTests:CsrExclWrite"],
+          }
+          { bits: "7:4",
+            name: "field1",
+            mubi: true,
+            desc: "Vendor-specific field.",
+            resval: "false",
+            tags: ["excl:CsrAllTests:CsrExclWrite"],
+          }
+        ]
+      },
+      { name: "CSR1",
+        desc: "Vendor-specific register.",
+        regwen: "CSR_REGWEN",
+        swaccess: "rw",
+        hwaccess: "hro",
+        fields: [
+          { bits: "3:0",
+            name: "field0",
+            desc: "Vendor-specific field.",
+            resval: "1",
+            tags: ["excl:CsrAllTests:CsrExclWrite"],
+          }
+        ]
+      },
+      { name: "CSR_REGWEN",
+        desc: "Register write enable for CSR1, CSR2, CSR3 and CSR6.",
+        swaccess: "rw0c",
+        hwaccess: "none",
+        fields: [
+          { bits: "0",
+            desc: '''
+                  Register write enable bit.
+                  If this is cleared to 0, the registers guarded by it cannot be written anymore.
+                  '''
+            resval: "1",
+          }
+        ]
+      },
+      { name: "CSR2",
+        desc: "Vendor-specific register.",
+        regwen: "CSR_REGWEN",
+        swaccess: "rw",
+        hwaccess: "hro",
+        fields: [
+          { bits: "0",
+            name: "field0",
+            hwaccess: "hrw",
+            desc: "Vendor-specific field.",
+            resval: "0",
+            tags: ["excl:CsrAllTests:CsrExclWrite"],
+          }
+          { bits: "5:1",
+            name: "field1",
+            desc: "Vendor-specific field.",
+            resval: "0",
+          }
+          { bits: "8:6",
+            name: "field2",
+            desc: "Vendor-specific field.",
+            resval: "0",
+          }
+          { bits: "13:9",
+            name: "field3",
+            desc: "Vendor-specific field.",
+            resval: "0",
+          }
+          { bits: "24:14",
+            name: "field4",
+            desc: "Vendor-specific field.",
+            resval: "0",
+          }
+        ]
+      },
+      { name: "CSR3",
+        desc: "Vendor-specific register.",
+        regwen: "CSR_REGWEN",
+        swaccess: "rw",
+        hwaccess: "hro",
+        fields: [
+          { bits: "31:0",
+            name: "field0",
+            desc: "Vendor-specific field.",
+            resval: "0",
+          }
+        ]
+      },
+      { name: "CSR4",
+        desc: "Vendor-specific register.",
+        swaccess: "ro",
+        hwaccess: "hwo",
+        hwext: "true",
+        fields: [
+          { bits: "0",
+            name: "field0",
+            desc: "Vendor-specific field.",
+          }
+          { bits: "1",
+            name: "field1",
+            desc: "Vendor-specific field.",
+            // May be set right after reset.
+            tags: ["excl:CsrHwResetTest:CsrExclCheck"],
+          }
+        ]
+      },
+      { name: "CSR5",
+        desc: "Vendor-specific register.",
+        swaccess: "rw1c",
+        hwaccess: "hwo",
+        fields: [
+          { bits: "0",
+            name: "field0",
+            desc: "Vendor-specific field.",
+          }
+          { bits: "1",
+            name: "field1",
+            desc: "Vendor-specific field.",
+          }
+        ]
+      },
+      { name: "CSR6",
+        desc: "Vendor-specific register.",
+        regwen: "CSR_REGWEN",
+        swaccess: "rw",
+        hwaccess: "hro",
+        fields: [
+          { bits: "31:0",
+            name: "field0",
+            desc: "Vendor-specific field.",
+            resval: "0",
+          }
+        ]
+      },
+      { name: "CSR7",
+        desc: "Vendor-specific register.",
+        swaccess: "ro",
+        hwaccess: "hwo",
+        hwext: "true",
+        fields: [
+          { bits: "31:0",
+            name: "field0",
+            desc: "Vendor-specific field.",
+          }
+        ]
+      },
+      { name: "CSR8",
+        desc: "Vendor-specific register.",
+        swaccess: "ro",
+        hwaccess: "hwo",
+        hwext: "true",
+        fields: [
+          { bits: "31:0",
+            name: "field0",
+            desc: "Vendor-specific field.",
+          }
+        ]
+      },
+    ]
+  }
+}
