@@ -1,0 +1,7 @@
+# Collection attempts, December 10, 2026 UTC
+
+- 12:19:56. Fixed the source, cohort, counter, denominator, missing-data rules and stop conditions in `spec.json`. No external published results had been examined.
+- After the freeze, searched the open web for the publisher's 2018 quarterly release, SMART definitions, failure flag semantics, operating practice and rights. The search also surfaced historical publisher summaries and unrelated third-party analyses. No number from these populations was used in the planned analysis.
+- Approximately 12:20–12:24. Opened the publisher's data catalog and Hugging Face mirror. Local HTTPS requests to both hosts initially timed out. A Python HTTPS request lacked a trusted issuer in its default certificate configuration. A later curl request over verified TLS retrieved the immutable LFS pointer, with its SHA-256 and byte count, from Backblaze's Hugging Face account.
+- Approximately 12:24–12:28. The immutable archive transfer began. The initial transfer was interrupted deliberately to move the partial archive into the system temporary cache and resume with an HTTP range request. The transfer's existing process was set to compare the full ZIP with the publisher's SHA-256 before renaming it to `arch2-backblaze-b0ed11a8-2018-Q1.zip`. No raw identifiers are retained in the package.
+- The session cutoff stopped new measurement and plotting runs before an outcome was examined. The question, window, metric, code and source reference were retained for future review. No alternative source supplied a replacement outcome.
