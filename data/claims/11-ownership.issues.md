@@ -26,3 +26,10 @@ Recorded by the ledger pass on 2026-11-02. The chapter was not edited.
 **Resolved 2026-11-02: `validate_claims.py` now strips code cells before the inline check, and this chapter reports no such errors.**
 
 `INLINE` in `data/validate_claims.py` runs on the raw text, so a fence such as three backticks followed by `{python}` matches it. Each code cell then counts as an inline value and fails with "inline value #| echo: false". This chapter gets three such errors. They are not fixable from the ledger without pasting code cells into `inline_values`, which was not done. Every chapter with a Python cell should show the same error.
+
+## Retired in the 2026-12-23 trim of repeated material
+
+The IDs are not reused.
+
+- **CLM-11-001, retired.** The opening's mask-cost clause was deleted. The chapter's later capital discussion keeps the estimate by node.
+- **CLM-11-060, retired.** The aside on the AlphaChip dispute was deleted. Chapters 1 and 5 keep it.

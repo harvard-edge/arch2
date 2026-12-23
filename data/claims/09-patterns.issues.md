@@ -34,3 +34,10 @@ Updated by the round 4 ledger repair, 2026-11-02. The repair is producer work. N
 ## Later repair, 2026-11-02
 
 - **fig-ch09-mlperf-latency-contract.** The audit record is FAIL, and the PASS statement above no longer holds for this figure. CLM-09-077 and CLM-09-078 were removed with their sentences; CLM-09-005 was restated.
+
+## Retired in the 2026-12-23 trim of repeated material
+
+The IDs are not reused.
+
+- **CLM-09-071, retired.** The incremental-timing sentence moved to the matching open question in Chapter 6 and is now CLM-06-050.
+- **CLM-09-004, retired.** The throughput range repeated Chapter 2, which keeps the study.

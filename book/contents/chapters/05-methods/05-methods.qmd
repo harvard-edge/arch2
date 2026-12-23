@@ -38,8 +38,6 @@ To explore ways of implementing the computation this datapath performs, an autom
 
 *Prediction* estimates a property or future state from the information supplied to it. In the datapath study, a predictor might read the arithmetic graph, pipeline register locations, and target technology library to estimate area or critical-path delay before synthesis runs. Whereas an analytical model computes its estimate from explicit equations and hardware assumptions, a learned predictor fits those relationships from prior tool runs. In physical design, for example, PowerNet predicts dynamic IR drop, the local supply-voltage droop under switching current, from a design's power map before signoff analysis runs [@XieEtAl2020PowerNet]. *Signoff* is the final timing, power, and physical analysis a design must pass before fabrication. Predictions like PowerNet's help rank alternatives quickly, though the estimate never substitutes for the signoff measurement used to check it.
 
-
-
 *Generation* builds the candidate artifact that a predictor or simulator will evaluate. Rather than scoring an existing design, a datapath generator might rearrange the arithmetic operations and pipeline stages while preserving the required numerical behavior and interface timing to produce a concrete implementation for testing. Generators can work from parameterized templates, compiler rewrite rules, or learned models. Language models, for example, draft electronic design automation (EDA) tool scripts [@HeEtAl2024ChatEDA] and verification testbenches [@QiuEtAl2024AutoBench], or revise an RTL module after synthesis exposes a timing violation. The representation and rules given to a generator determine which designs it can reach, and every artifact it produces still has to pass functional and physical checks.
 
 *Optimization* chooses which candidate to evaluate next so that the search improves an objective within its constraints, such as lowering energy per datapath operation under fixed throughput, area, and clock-period limits. In this division of labor, the optimizer neither builds an RTL block nor predicts its delay. It uses the measurements or surrogate estimates gathered so far to spend the remaining evaluation budget well, as in black-box search over accelerator configurations [@yazdanbakhsh2021apollo] or learned policies for cluster scheduling [@MaoEtAl2016DeepRM].
@@ -73,8 +71,6 @@ The system-composition decision becomes especially important when learned and sy
 An agent coordinating such a pipeline still needs each component's inputs, legal actions, and outputs defined up front. Telling an agent to "improve the datapath" leaves open whether it should rewrite RTL, fit a surrogate, step a search algorithm, or run logic synthesis directly. Foundation models and retrieval modules can help an agent choose among those steps, but they do not replace the boundaries between the underlying tools and methods.
 
 Even after a team has made all four decisions in @tbl-decision-layers, it has not settled what the workflow may change. Adding a generator and a surrogate to the datapath study, for example, does not grant permission to alter its bus protocol. That question belongs to the three operational layers of @sec-three-operational-layers (@fig-ch01-three-layers-ai-integration), which specify how much of the hardware or software stack the workflow may change.
-
-The four method decisions cut across the operational layers. A Layer 2 closed-loop optimizer can tune macro placement inside a fixed floorplan, with or without a predictor, while preserving the chip's interfaces. A Layer 3 co-design study might pair a generator that proposes new memory hierarchies with an optimizer that decides which candidate to simulate next, yet exploring across hardware–software boundaries does not require every method family. Any claim of physical readiness still rests on synthesis, place-and-route, and signoff tools, not on the scope of the search.
 
 At any layer, an analytical bound or a direct simulator sweep that already answers the question lets the workflow skip learned methods altogether. When an extra method is justified, the structure of the design artifact and its available feedback decide whether a conventional, learned, or hybrid technique fits best.
 
@@ -117,7 +113,7 @@ Finally, every method must be paired with a check that can actually verify its c
 **The application:** Use a conventional tool as the baseline when it meets the evidence requirement. Add complexity only when the expected improvement in result quality or total cost warrants qualification, integration, and checking; retain the simpler path when the added method does not earn that cost.
 :::
 
-Even before training begins, a team can use @tbl-method-role-limits to rule out a learned method if the team lacks the matching prior runs it requires. The team must also name the simpler method it will use if the proposed approach fails. When suitable runs do exist, the first question for prediction is which features of a design a surrogate can use before the reference tools run.
+When suitable prior runs exist, the first question for prediction is which features of a design a surrogate can use before the reference tools run.
 
 ## Predictive Surrogates and Reference Paths {#sec-prediction-estimating-behavior-before-full-evaluation}
 
@@ -206,9 +202,7 @@ Unmodeled physical effects can compound the statistical bias. Suppose a cycle-le
 **What to do instead:** Shrinkage and out-of-sample confirmation address noisy estimates; only running a reference tool that measures the missing physical constraint addresses an incomplete proxy (@sec-law-optimizers-curse in @sec-appendix-b-laws-paradoxes).
 :::
 
-Because average error hides both failure modes near the frontier, a surrogate should be qualified using the metric that matches how the workflow actually uses its output. When the surrogate ranks candidates to pick a small batch for synthesis, rank correlation ($r_s$) measures global ordering agreement, while top-$k$ recall measures how many of the true best $k$ designs survive inside the model's top-$k$ slate.[^fn-ml-top-k-recall-c05] A model with high overall rank correlation can still drop the three best designs if its errors cluster near the Pareto frontier. A model used to filter against a hard power or timing limit, by contrast, needs accuracy most right around that threshold. Qualification therefore has to test the exact screening or selection rule that will govern the search.
-
-[^fn-ml-top-k-recall-c05]: **Top-$k$ recall**: This is the fraction of the measured best $k$ candidates that also appear in the predictor's top $k$. Ansor uses top-$k$ recall, alongside pairwise comparison accuracy, to evaluate how well cost models rank tensor programs [@ZhengEtAl2020Ansor].
+Because average error hides both failure modes near the frontier, a surrogate should be qualified using the metric that matches how the workflow actually uses its output. When the surrogate ranks candidates to pick a small batch for synthesis, rank correlation ($r_s$) measures global ordering agreement, while top-$k$ recall measures the fraction of the true best $k$ designs that survive inside the model's top-$k$ slate. Ansor uses top-$k$ recall alongside pairwise comparison accuracy to evaluate how well cost models rank tensor programs [@ZhengEtAl2020Ansor]. A model with high overall rank correlation can still drop the three best designs if its errors cluster near the Pareto frontier. A model used to filter against a hard power or timing limit, by contrast, needs accuracy most right around that threshold. Qualification therefore has to test the exact screening or selection rule that will govern the search.
 
 To test that screening rule directly, the workflow can run dedicated audit batches from the intended candidate stream through both the surrogate and the reference tool. If the filter is discarding good designs, the team has to widen the survivor set, revise the rule, or pause screening while the cause is investigated. Although those audit batches spend part of the tool budget the surrogate was meant to save, auditing matters because an optimizer gradually shifts the candidate distribution away from the initial training set. Under dataset shift such as image corruption, classifiers lose both accuracy and calibration [@OvadiaEtAl2019UncertaintyShift]. We expect a surrogate under search to degrade in a similar way, although that study did not test one.
 
@@ -276,17 +270,11 @@ To adapt a learned generator to a specific chip project, a team can either retri
 
 Each row of @tbl-generation-techniques separates what a generator can enforce while drafting an artifact from what external tools must still verify afterward. In the RTL row, even when constrained decoding restricts a language model to a legal SystemVerilog grammar [@WillardLouf2023GuidedGeneration; @GengEtAl2023GrammarConstrained], a file that parses cleanly can still drive a net from two sources, omit reset logic, or violate clock-domain crossing rules. In a block meant to be combinational, the code can also leave a signal unassigned on one path through the code. The circuit must then remember the signal's old value, and synthesis can add a latch that nobody intended. Hardware benchmarks such as VerilogEval and RTLLM go a step further by running generated modules against unit testbenches [@VerilogEval; @RTLLM], yet passing a benchmark testbench still falls well short of physical signoff.
 
-The checks must follow the properties the generator can change. A pipeline edit needs tests of numerical behavior and interface timing; bounded model checking[^fn-bmc-c05] can examine specified behaviors over a finite execution horizon, while static timing analysis checks modeled circuit paths against the clock constraints. Neither substitutes for the other. The verification discipline in @sec-feedback-verification-trust explains how to combine such results without treating a locally successful draft as a completed implementation.
+The checks must follow the properties the generator can change. A pipeline edit needs tests of numerical behavior and interface timing, as well as static timing analysis of the resulting circuit paths. The verification discipline in @sec-feedback-verification-trust explains how to combine such results.
 
-[^fn-bmc-c05]: **Bounded model checking**: This formal verification technique unrolls a sequential circuit for a fixed number of cycles ($k$) and uses Boolean satisfiability (SAT) or satisfiability modulo theories (SMT) solvers to check whether an invariant property holds within that bounded execution horizon [@BiereEtAl1999BMC]. A successful bounded check shows that the specified property holds up to depth $k$ under the encoded assumptions. It does not rule out other bugs or guarantee the property over longer executions.
-
-
-
-Before those heavier verification runs begin, a generation pipeline that pairs learned proposals with fast symbolic checks can catch structural errors such as port-width and type mismatches early. AST passes and static compiler analyses inspect program structure without running the design, while SAT and SMT solvers verify encoded algebraic constraints. These checks inspect an artifact after it is drafted, whereas grammar and template constraints limit what the generator can draft at all.
+Before those heavier verification runs begin, a generation pipeline that pairs learned proposals with fast symbolic checks can catch structural errors such as port-width and type mismatches early. AST passes and static compiler analyses inspect program structure without running the design, while Boolean satisfiability (SAT) and satisfiability modulo theories (SMT) solvers verify encoded algebraic constraints. These checks inspect an artifact after it is drafted, whereas grammar and template constraints limit what the generator can draft at all.
 
 That limit is easy to miss, because a constrained generator can still write many textually distinct files. A grammar that locks in a three-stage pipeline cannot invent a five-stage organization no matter how many files it writes, so an architect should judge candidate diversity by hardware structure and cycle behavior, not by surface differences in source code.
-
-Once the generator can express a new hardware organization, the checks that evaluate its drafts still need an independent basis. A model that drafts both RTL and its testbench can encode the same misreading of the specification in both, so agreement between those artifacts cannot replace an independently derived reference or property.
 
 Even when an independent check confirms functional correctness, a generator that ignores physical budgets can still emit unusable hardware. In a high-level synthesis (HLS) pragma search, for instance, aggressive loop unrolling and array partitioning can exhaust FPGA block RAM or cause severe routing congestion even though the generated C++ code is completely legal. The generator therefore needs explicit resource ceilings during construction, and its output still has to pass downstream synthesis and place-and-route checks.
 
@@ -397,7 +385,6 @@ with open(
 ) as fh:
     _refine = list(csv.DictReader(fh))
 
-
 def _kb_cells(metric, configuration, model):
     picked = [
         r for r in _refine
@@ -405,11 +392,9 @@ def _kb_cells(metric, configuration, model):
     ]
     return [int(r["value_pct"]) for r in sorted(picked, key=lambda r: r["kernelbench_level"])]
 
-
 def _kb_series(values):
     assert len(values) == 3
     return f"{values[0]}, {values[1]}, and {values[2]}"
-
 
 _correct, _fast, _r1 = "correct_by_turn", "correct_and_faster_than_eager", "DeepSeek R1"
 _r1_correct = _kb_cells(_correct, "G+E+P", _r1)
@@ -459,16 +444,13 @@ import _python.plots as _ap5
 _ref5 = _Path5(_ap5.__file__).resolve().parents[2] / "data/studies/ai_systolic_array_study/recorded/reference"
 _rec5 = _json5.loads((_ref5 / "study_results.json").read_text(encoding="utf-8"))["evaluations"]
 
-
 def _layers5(candidate):
     with open(_ref5 / "runs" / candidate / "inputs" / "topology.csv", encoding="utf-8") as fh:
         return [tuple(int(row[k]) for k in "MNK") for row in _csv5.DictReader(fh)]
 
-
 def _folds5(layer, rows, cols):
     _, n, k = layer
     return _math5.ceil(k / rows) * _math5.ceil(n / cols)
-
 
 _checked5 = 0
 for _run in _rec5:
@@ -628,14 +610,11 @@ sa_shared = _words[len(result["ai_contribution_claim"]["nonbaseline_shape_overla
 sa_legal_shapes = _words[_legal_shapes]
 sa_evaluations = _words[_evaluations]
 
-
 def _utc5(stamp):
     return _dt5.datetime.fromisoformat(stamp.replace("Z", "+00:00"))
 
-
 def _when5(moment):
     return f"{moment:%B} {moment.day}, {moment.year}, at {moment:%H:%M} UTC"
-
 
 _study_dir = _reference.parent.parent
 _stamp = _utc5(re.search(r"frozen_at_utc: '([^']+)'", _prereg).group(1))
@@ -651,13 +630,11 @@ assert _stamp < _amended < _utc5(_execution["started_at_utc"])
 sa_amended = f"{_amended:%H:%M} UTC"
 sa_git_lag_h = f"{(_entered_git - _sims_end).total_seconds() / 3600:.1f}"
 
-
 # Rescore the arms with the report fields the score does not read.
 def _alt_score(run, cycles_field, util_field):
     layers = run["metrics"]["layers"]
     cycles = sum(float(layer[cycles_field]) for layer in layers)
     return cycles / (sum(float(layer[util_field]) for layer in layers) / len(layers))
-
 
 _cycle_fields = ("Total Cycles", "Total Cycles (incl. prefetch)")
 _util_fields = ("Overall Util %", "Compute Util %")
@@ -701,9 +678,7 @@ Local search starts from one existing candidate and improves it by small changes
 
 When each tool evaluation is too expensive for large populations, Bayesian optimization uses a surrogate's uncertainty to pick individual runs carefully. When a usable continuous relaxation of the hardware is available, differentiable optimization follows its gradients and projects the result back onto the discrete design space. A post-rounding check must then verify that the discretized circuit retains the improvement.
 
-When the objective and constraints can be written in closed algebraic form, mathematical programming and constraint solvers can search the discrete space directly, without training a statistical policy, trading sample complexity for solver runtime. Equality saturation offers a related symbolic approach for datapath and compiler rewriting.[^fn-egraph-c05] Because a greedy pass order can overwrite an intermediate expression needed for a better downstream rewrite, equality saturation applies rewrite rules monotonically to an equivalence graph (e-graph) until saturation or a memory limit, retaining all equivalent forms. An extraction pass then selects a low-cost netlist or schedule from the e-graph using dynamic programming or integer linear programming, as in the `egg` library [@WillseyEtAl2021Egg]. The result is valid only if the rewrite rules are semantically sound, and the workflow still has to budget for graph growth and extraction time.
-
-[^fn-egraph-c05]: **E-graphs and equality saturation**: An e-graph (equivalence graph) compactly represents exponential numbers of equivalent algebraic or program expressions. Equality saturation applies rewrite rules monotonically while retaining earlier forms, reducing dependence on a greedy rewrite order. An extraction pass then selects a low-cost form among those represented, subject to the cost model, extraction algorithm, and search budget.
+When the objective and constraints can be written in closed algebraic form, mathematical programming and constraint solvers can search the discrete space directly, without training a statistical policy, trading sample complexity for solver runtime. Equality saturation offers a related symbolic approach for datapath and compiler rewriting. Because a greedy pass order can overwrite an intermediate expression needed for a better downstream rewrite, equality saturation applies rewrite rules monotonically to an equivalence graph (e-graph) until saturation or a memory limit, compactly representing equivalent forms without removing earlier ones. An extraction pass then selects a low-cost netlist or schedule from the e-graph using dynamic programming or integer linear programming, as in the `egg` library [@WillseyEtAl2021Egg]. The result is valid only if the rewrite rules are semantically sound, and the workflow still has to budget for graph growth and extraction time.
 
 Before launching any of these optimizers across dozens of hardware knobs, an architect can also shrink the search space with a classical factor-screening experiment that estimates which parameters actually move the objective [@PlackettBurman1946Design]. Unlike surrogate candidate screening, which filters individual designs during a search, factor screening prunes unimportant knobs ahead of time. That screening experiment, however, uses a fractional-factorial design that tests only a fraction of all parameter combinations and can leave an interaction aliased, meaning indistinguishable from another effect. Its estimates therefore assume that pairwise interactions do not mask the main effects. In a datapath where pipeline depth and operator sharing interact strongly, for example, an aliased interaction can hide a combination that works only when both change together.
 
@@ -778,11 +753,7 @@ A fast generator or optimizer coupled to multi-hour simulation and synthesis too
 
 A better generator can make the backlog worse. If more of its RTL drafts pass early checks, more candidates reach the simulators and physical-design tools. An optimizer can create the same mismatch by requesting runs faster than the tool flow completes them (@sec-evaluation-capacity-bounds-search). Setting a sustainable proposal rate therefore requires counting both how many evaluations each tool stage can finish and what fraction of proposed candidates survive early checks to reach it.
 
-An evaluation path usually places fast structural and functional checks ahead of expensive implementation checks.[^fn-eda-signoff-c05] Early rejection saves downstream work, but a functional pass cannot replace a timing or power check.
-
-[^fn-eda-signoff-c05]: **Physical signoff**: Timing and power checks must be accompanied by physical design rule checking (DRC) and layout versus schematic verification using applicable foundry rule decks and qualified tools.
-
-Even with early filtering, the candidate space can easily outstrip what the evaluation path can run. A single GPU operator's schedule space in AutoTVM can reach billions of implementations [@ChenEtAl2018AutoTVM]. Legal mappings of a deep neural network onto an accelerator likewise multiply so quickly that Timeloop, one of the scale examples in @tbl-design-loop-scale-anchors, enumerates small mapping spaces but uses a random-sampling heuristic for large ones [@ParasharEtAl2019Timeloop]. Vast spaces like these require selective evaluation, yet even a small candidate set can exhaust the budget if each run takes hours or days of simulator and synthesis time.
+An evaluation path usually places fast structural and functional checks ahead of expensive implementation checks (@sec-signal-sources-attrition). Early rejection saves downstream work, yet even a small candidate set can exhaust the budget when each surviving candidate requires hours of simulation or synthesis.
 
 To see how early pass rates and tool runtimes constrain the sustainable proposal rate $g$, we can model the evaluation path as a sequence of $M$ tool stages. For this baseline calculation, assume fixed mean runtimes and conditional pass rates, dedicated capacity at each stage, and no retries or returning candidates.[^fn-feedback-c05] Stage $i$ has $c_i$ parallel slots and mean runtime $t_i$, giving a service capacity $\mu_i = c_i/t_i$, while its conditional pass rate $p_i$ is the fraction of candidates tested at stage $i$ that advance to stage $i+1$.
 
@@ -809,7 +780,6 @@ def _flow5(stages):
         reach *= p
     g = min(bounds)
     return g, bounds.index(g), g * reach
-
 
 _before5 = [(4, 0.1, 0.50), (10, 2, 0.20), (2, 12, 0.50)]
 _after5 = [(4, 0.1, 0.80), (10, 2, 0.20), (2, 12, 0.50)]
@@ -882,11 +852,9 @@ If implementation runs are the limit, a qualified surrogate can first estimate p
 
 Such a loop can go wrong quietly. If the generator invents a datapath topology that falls outside the predictor's training support, the optimizer will chase unreliable surrogate scores. Missing or stale candidate identifiers can separately leave earlier timing results attached to modified RTL. Combining the three families pays off only when each component's output stays within the next component's supported inputs and when their interaction improves the study as a whole.
 
-An implementation run returns energy, area, and timing measurements that guide the next selection or revision request. How the loop responds to them depends on which component the feedback implicates. A timing violation has to be traced to its failing path first, because a long routed net or a wrong timing constraint calls for a different repair from the one deep logic requires. When deep logic is the cause, the violation points toward revising the pipeline structure. By contrast, a large discrepancy between predicted and measured delay requires evaluating similar candidates directly or recalibrating the predictor before trusting its rankings again. For that feedback to stay unambiguous, all three components must share exact candidate identities and evaluation conditions, and surrogate estimates must stay strictly separate from tool-checked measurements.
+An implementation run returns energy, area, and timing measurements that guide the next selection or revision request. A timing violation traced to deep logic can guide the generator toward revising the pipeline structure. A large discrepancy between predicted and measured delay requires evaluating similar candidates directly or recalibrating the predictor before trusting its rankings again (@tbl-feedback-destinations). For that feedback to stay unambiguous, all three components must share exact candidate identities and evaluation conditions, and surrogate estimates must stay separate from tool-checked measurements.
 
-These engineering roles need not correspond to separate models or execute once in a fixed order. An evolutionary procedure can both construct variants and select among them, and a neural generator can work alongside symbolic solvers or static compiler passes that enforce encoded constraints.
-
-A language model can also serve as the variation operator inside an evolutionary procedure. FunSearch and AlphaEvolve keep a population of programs, ask the model to rewrite promising ones, and let an automated evaluator decide which rewrites survive [@RomeraParedesEtAl2024FunSearch; @NovikovEtAl2025AlphaEvolve]. ArchAgent applies the same pattern to cache replacement policies scored in a microarchitectural simulator, and it reports the case noted in @sec-unstructured-loop-failures, in which the search exploited a loophole in that simulator [@GuptaEtAl2026ArchAgent]. Because a flaw in the evaluator can reward a rewrite that exploits the simulator, the evaluator needs the same scrutiny as any other harness (@sec-evaluating-agentic-architect). The credible baseline for judging what the language model adds is a conventional mutation operator given the same evaluation budget.
+These engineering roles need not correspond to separate models or execute once in a fixed order. A language model can serve as the variation operator inside an evolutionary procedure. FunSearch and AlphaEvolve keep a population of programs, ask the model to rewrite promising ones, and let an automated evaluator decide which rewrites survive [@RomeraParedesEtAl2024FunSearch; @NovikovEtAl2025AlphaEvolve]. ArchAgent applies the same pattern to cache replacement policies scored in a microarchitectural simulator, and it reports the case noted in @sec-unstructured-loop-failures, in which the search exploited a loophole in that simulator [@GuptaEtAl2026ArchAgent]. Because a flaw in the evaluator can reward a rewrite that exploits the simulator, the evaluator needs the same scrutiny as any other harness (@sec-evaluating-agentic-architect). The credible baseline for judging what the language model adds is a conventional mutation operator given the same evaluation budget.
 
 A learned component can also guide candidate selection instead of proposing variants. AutoTVM and Ansor, for example, pair search with learned cost models for tensor programs [@ChenEtAl2018AutoTVM; @ZhengEtAl2020Ansor]. Those pipelines are built for tensor scheduling, however, and do not prescribe a universal sequence for hardware design.
 
@@ -945,9 +913,9 @@ The Lighthouse cache study instead starts with no execution history at the targe
 
 The tensor-mapping plan would use its observations to guide many remaining decisions, whereas the cache study would spend its small budget collecting the very observations a new surrogate needs to learn from (@tbl-worked-method-decisions). If the cache question later grows to many interacting parameters, or earlier runs leave a qualified surrogate behind, surrogate-guided search could become the better choice.
 
-Direct evaluation still depends on a coherent model of each candidate. A larger cache changes storage area, leakage, and access latency as well as capacity, so each setting needs a corresponding SRAM organization and consistently derived properties. The study has not yet established a validated SRAM model for its stated TSMC N3E target. If the team cannot screen the candidates for that process, the current plan requires it to stop and report the gap. Under a revised, performance-only plan, cycle-level simulation could compare performance under explicit assumptions but could not settle physical feasibility.
+Direct evaluation still depends on a coherent model of each candidate. The study has not yet established a validated SRAM model for its stated TSMC N3E target. If the team cannot screen candidates for that process, the current plan requires it to stop and report the gap (@sec-mobile-xr-evaluation). Under a revised, performance-only plan, cycle-level simulation could compare performance under explicit assumptions but could not settle physical feasibility.
 
-The proposed limit of four cycle-level runs includes failed attempts and repeats. Once the team tests all three capacities, it has little room for further runs, and the results may still leave the difference in frame time unresolved. If the team cannot distinguish a gain from the uncertainty in the comparison, it must report an inconclusive result under the current budget or obtain a revised budget for further runs. Evaluating the supplied capacities is also a fixed design path (@sec-design-loop-no-longer-scales); it becomes an adaptive loop only if returned evidence changes a subsequent design action.
+Evaluating the supplied capacities is a fixed design path (@sec-design-loop-no-longer-scales). It becomes an adaptive loop only if returned evidence updates the represented state and determines a subsequent permitted evaluation.
 
 An architect who moves beyond a fixed schedule template or a three-point parameter sweep faces harder choices about how to calibrate surrogates, constrain generators, and split a finite tool budget across stages.
 
@@ -956,8 +924,6 @@ An architect who moves beyond a fixed schedule template or a three-point paramet
 Architects who combine prediction, generation, and optimization in larger design studies run into several problems that the field has not yet solved.
 
 - **When should we spend tool runs training a residual model to correct a fast analytical model instead of testing more candidate designs directly?** Analytical rooflines and mechanistic area models capture first-order physical limits without needing any training runs. A learned residual model can pick up second-order layout congestion and contention effects that closed-form equations miss, much as hybrid solvers in fluid dynamics and weather forecasting pair a coarse physical conservation law with a learned correction [@KochkovEtAl2021MLCFD; @KochkovEtAl2024NeuralGCM]. Training and qualifying that residual model, however, spends simulator and synthesis runs that could otherwise go directly toward evaluating candidate designs. We still lack practical ways to tell from a small pilot sample whether second-order physical effects are large enough to flip which design wins before we spend the budget to learn them. Nor do we know how many tool runs a study needs before a hybrid residual model beats both pure analytical bounds and direct search.
-
-- **How do we keep a surrogate's uncertainty estimates honest when an optimizer actively hunts for its highest predictions?** A surrogate with low average error on held-out test designs can still mislead an optimizer that systematically picks its most optimistic errors or pushes candidates outside the training distribution (@sec-support-limits). Out-of-distribution detectors address unfamiliar inputs, but active selection can violate the exchangeability assumption behind standard split-conformal intervals even inside familiar parameter ranges. Interval coverage must therefore be checked on the candidates the optimizer actually selects rather than inferred from random test designs. Conformal methods now handle a single round in which a trained model chooses the test designs [@FannjiangEtAl2022FeedbackCovariateShift]. We do not yet know how to maintain coverage when the search repeatedly refits the model and chooses new designs. The architect also needs a rule for returning to direct simulation when the predicted gain is too small relative to the surrogate's uncertainty.
 
 - **How can a generator propose genuinely new hardware organizations without flooding verification tools with broken designs?** Code-generation models and template engines often fall back on minor variations of familiar microarchitectures, even when the design representation allows completely different pipeline or datapath topologies. Grammar rules, type checks, or equivalence-graph rewrites built into the generator raise the share of drafts that compile. Clean syntax, however, neither forces the generator to explore new structures nor stops generated RTL from failing timing closure and routing downstream. A useful answer would combine intermediate hardware representations with formal checks fast enough to run during generation, and would show that the search reaches new, physically buildable Pareto trade-offs within a fixed verification budget.
 

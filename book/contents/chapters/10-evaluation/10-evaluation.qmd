@@ -89,9 +89,9 @@ Keeping those competing dimensions visible follows the practice that Holistic Ev
 
 ## Judging Artifact Quality at the Right Tool Fidelity {#sec-qualifying-scoping-result}
 
-Suppose a proposed cache improves simulated IPC but lengthens the implemented access path enough to miss the target clock. Both findings can be correct. The simulator measured IPC within its model, and the implementation flow then showed that the design misses its timing requirement. Whether the workflow should be credited with a better cache depends on what the study claims.
+Suppose a proposed cache improves simulated IPC but lengthens the implemented access path enough to miss the target clock. Both findings can be correct.
 
-A simulator-based study can legitimately report cycle counts without running place-and-route, provided its conclusion stays within what the simulator models. A study that claims an implementable design needs the functional, timing, power, and physical checks that support that claim, and this cache fails the timing check. The first judgment therefore asks whether the final result has been checked for what the claim actually says, using the verification discipline of @sec-feedback-verification-trust.
+As @sec-feedback-verification-trust established, the completed checks determine which architecture claims the evidence supports. This cache may offer a simulator-scoped improvement while remaining ineligible for implementation.
 
 None of those checks can stand in for another. Even if a revised cache completed place-and-route, for example, that would not establish logical equivalence. The result record therefore lists which checks completed and which requirements remain open.
 
@@ -178,7 +178,7 @@ When benchmark scripts log only winning finalists, place-and-route timeouts and 
 3. **Complete workflow runs:** executions of the full human-plus-technical workflow on an assigned task, potentially spanning many candidates and attempts.
 4. **Independent tasks or design decisions:** the architecture problems across which the study tests a workflow advantage. Repeating one task measures variation on that task; it does not create new tasks.
 
-The operational execution record already captures which attempt ran, what it produced, whether it failed, what resources it consumed, and where its inputs came from (@sec-execution-records). During evaluation, the study links each attempt to its comparison arm, paired task, and workflow run, along with the candidate, checked stage, and associated human work. When a place-and-route job times out, its compute and license cost is known and retained, while final routed wirelength remains unmeasured. The completion time is right-censored, meaning the true time to finish is known only to exceed the timeout (@sec-data-representations-world-models). The cost of that attempt stays in the total, even though it returned no final wirelength and even if a later retry succeeds.
+The execution record already captures which attempt ran, what it produced, whether it failed, what resources it consumed, and where its inputs came from (@sec-execution-records). During evaluation, the study links each attempt to its comparison arm, paired task, and workflow run, along with the candidate, checked stage, and associated human work. When a place-and-route job times out, its compute and license cost is known and retained, while final routed wirelength remains unmeasured. The cost of that attempt stays in the total, even if a later retry succeeds.
 
 The same units govern statistical claims. The timed-out job and its retry both consume resources, yet they belong to one architecture task. Treating seeds, retries, or candidate samples from one task as independent architecture tasks is *pseudoreplication*, which can produce spuriously narrow uncertainty intervals [@Hurlbert1984Pseudoreplication]; language-model evaluations correct for it by clustering standard errors on the shared task [@Miller2024ErrorBars]. In `pass@k`, drawing $k$ candidates concerns the probability of solving one task within $k$ samples, not performance across $k$ independent tasks [@Chen2021Codex].
 
@@ -196,7 +196,7 @@ With these accounts in place, a study can separate two kinds of efficiency. *Com
 
 ### Tracking Candidate Attrition Across Evaluation Stages {#sec-candidate-flow-funnels}
 
-To see where attempt costs go across a search campaign, an evaluation must track each candidate by what the design actually is rather than by its batch-job ID. When a workflow edits an RTL module or changes a cache parameter to fix a failure, that semantic change creates a new child candidate linked to its parent. When the harness simply reruns the exact same RTL after a license server stall or a container crash, the retry keeps the same candidate ID and logs a new attempt under it. Tracking parent–child links alongside retry attempts lets an evaluation distinguish exploration of new designs from local patching and mechanical retries. The record then shows whether a thousand logged jobs explored a thousand distinct architectures or merely repaired three templates over and over.
+An evaluation records each design modification as a new candidate linked to its parent, and it records each rerun of an unchanged design as another attempt at the same candidate (@sec-execution-records). The record then shows whether a thousand logged jobs explored a thousand distinct architectures or merely repaired three templates over and over.
 
 Grouping attempts by candidate produces a funnel for each comparison arm. @tbl-candidate-funnel fills one in with constructed numbers. Each stage counts a candidate once, however many attempts it required, and the record keeps the cost of all those attempts. The reason a candidate stopped matters as much as the count, because it separates a physical violation from the pruning of a viable design or a run lost to infrastructure failure.
 
@@ -208,11 +208,9 @@ fn_retries = 4  # one for the candidate that finished on retry, one for each of 
 _fk = list(_fn)
 assert all(_fn[a] >= _fn[b] for a, b in zip(_fk, _fk[1:]))
 
-
 def _fpct(a, b):
     v = 100 * _fn[a] / _fn[b]
     return f"{v:.1f}" if v < 10 else f"{v:.0f}"
-
 
 fn_n = _fn
 fn_prev = {k: _fpct(k, p) for p, k in zip(_fk, _fk[1:])}
@@ -268,11 +266,9 @@ import _python.plots as _ap10a
 
 _ds10 = _Path10a(_ap10a.__file__).resolve().parents[2]
 
-
 def _rows10(name):
     with open(_ds10 / name, encoding="utf-8") as fh:
         return list(_csv10a.DictReader(l for l in fh if not l.startswith("#")))
-
 
 _ae = _rows10("book/contents/chapters/10-evaluation/data/fig-ch10-archeval-feedback-cost/chapter10-archeval-settings.csv")
 _ae_l3 = [r for r in _ae if r["setting"] == "L3"]
@@ -316,15 +312,12 @@ _ae_rest = [r for r in _ae_all if r["simulator"] != "ASTRA-sim"]
 ae_rest_tasks = len({r["challenge_id"] for r in _ae_rest})
 ae_astra_tasks = ae_tasks - ae_rest_tasks
 
-
 def _ae_rest_vals(model):
     return [float(r["norm_perf"]) for r in _ae_rest if r["model"] == model and r["norm_perf"] != "hf"]
-
 
 def _ae_rest_gm(model):
     _v = _ae_rest_vals(model)
     return f"{exp(sum(log(x) for x in _v) / len(_v)):.2f}"
-
 
 ae_rest_flash = _ae_rest_gm("Gemini 3.5 Flash")
 ae_rest_gemma = _ae_rest_gm("Gemma 4 31B")
@@ -362,8 +355,6 @@ Once a comparator is chosen, a matched study limits that kind of confounding. It
 | **Reporting** | Publish symmetric architecture outcomes, failed runs, costs, and uncertainty profiles. |
 : **A matched comparison holds the architecture task and evidence standard fixed.** Matching reduces alternative explanations; remaining differences limit the resulting estimate of complete-workflow effects. {#tbl-matched-system-comparison tbl-colwidths="[26,74]"}
 
-The development and tuning rule in @tbl-matched-system-comparison gives both teams comparable expertise and budgets for preparing their workflows. Holding tuning opportunity, evaluator-owned acceptance checks, and the cost-accounting window fixed lets both arms tackle the same architecture question and return comparable result records.
-
 <!-- arch2-allow: figure-placement-override Top-only placement deferred this tall figure twenty-nine pages past its discussion and blocked later figures. -->
 ![**An illustrative comparison of a conventional team and an AI-native team on one cache question.** Both teams answer the same question under the same checks, but they decide and work differently. The example borrows the planned cache comparison for the mobile extended reality system and adds an AI-native team for illustration. Neither team has run it. The evaluator compares the two recommendations and then the full cost of reaching them, including failed runs and every engineer hour. The resulting status covers this one task and does not credit any single component.](images/fig-matched-complete-systems){#fig-matched-complete-systems width="100%" fig-pos="!htbp" fig-alt="Flow diagram of one illustrative study that has not been run. A plate at the top asks whether to use a 2, 3, or 4 mebibyte L2 cache and fixes the workload, software, starting files, models, checks, run limit, budget, and stopping rule. Arrows lead to two workflows. In the conventional one, an engineer runs all three sizes in a fixed order, operates the tools, and writes the comparison. In the AI-native one, the system picks the next size after each result, may stop early, operates the tools, and drafts a recommendation that an architect reviews. Both return the same kind of record of results and costs. The evaluator compares the records and marks the claim supported, unsupported, or unresolved."}
 
@@ -395,7 +386,7 @@ Retaining every run and its cost allows the evaluation to compare the cost–qua
 
 ## Isolating Which Component Produced the Gain {#sec-locating-component-contribution}
 
-While a matched baseline study estimates the net effect of adopting an entire workflow, finding out which component or method drove a gain requires controlled replacements and ablations. An ablation swaps or removes one element while holding fixed the surrounding components, human procedures, task definitions, verification checks, and declared resource constraints. Generation, prediction, optimization, and coordination are method families that a team selects as needed, so the substitutions in @tbl-system-ablations test only the functions the workflow actually uses. They ask which parts the outcome depends on without assuming that component contributions add independently.
+While a matched baseline study estimates the net effect of adopting an entire workflow, finding out which component or method drove a gain requires controlled replacements and ablations. An ablation swaps or removes one element while holding fixed the surrounding components, human procedures, task definitions, verification checks, and declared resource constraints. The substitutions in @tbl-system-ablations test the workflow's generation, prediction, optimization, and coordination functions where they are used. They ask which parts the outcome depends on without assuming that component contributions add independently.
 
 | **Component under test** | **Useful comparison** | **Claim the comparison can support** |
 | --- | --- | --- |
@@ -411,13 +402,13 @@ While a matched baseline study estimates the net effect of adopting an entire wo
 | Human intervention | Compare declared intervention policies and record every intervention | How the measured result changes with human work under the policies tested |
 : **Ablations locate dependencies inside a complete workflow.** They do not turn an interacting system architecture into a set of independent, additive contributions. {#tbl-system-ablations tbl-colwidths="[24,38,38]"}
 
-A learned screen can save expensive tool runs while quietly discarding a decisive candidate. To test for such misses, the study follows the prediction row in @tbl-system-ablations. It removes the screen or replaces it with a conventional proxy and sends a matched sample to the higher-fidelity check, which can reveal a candidate the screen wrongly discarded. Estimating how often that happens requires a representative sample of the candidate stream, and even that sample cannot rule out misses among unchecked designs.
+The prediction ablation in @tbl-system-ablations can reveal strong candidates that a learned screen wrongly discarded. Estimating how often this happens requires a representative sample of the candidate stream (@sec-method-evaluation-costs), and even that sample cannot rule out misses among unchecked designs.
 
 Across every comparison in the table, the resource constraint must match the hypothesis under test. When comparing architecture quality at a fixed budget, evaluators give every variant the same declared resource envelope. When comparing the cost of reaching a declared quality threshold, they instead run each variant under the same stopping rules and count every human, model, and tool resource spent, since equal tool-call counts alone do not mean equal total cost.
 
 Whatever the budget rule, replacing one component at a time estimates that component's effect only within the tested configuration. A learned surrogate may help only when paired with a particular simulated-annealing optimizer, and a foundation model may look effective only because a human engineer catches its out-of-distribution errors before they reach a place-and-route tool such as Cadence Innovus. An ablation study therefore starts with the components most likely to drive the observed gains, tests targeted pairs when conclusions shift across configurations, and leaves individual contributions unresolved whenever the comparisons cannot separate coupled dependencies.
 
-When testing every combination is impractical, a declared subset of configurations can screen for promising effects before targeted interaction tests and held-out confirmation. Fractional-factorial designs, such as Plackett–Burman screens, estimate each component's main effect from a balanced fraction of the possible combinations. Plackett–Burman screens save runs at the cost of mixing each main-effect estimate with two-component interactions [@PlackettBurman1946Design]. Interpreting the estimate as the component's own effect assumes those interactions are small.
+When testing every combination is impractical, a fractional-factorial design can screen for promising effects before targeted interaction tests and held-out confirmation. As discussed in @sec-methods-generation-prediction-optimization, Plackett–Burman screens save runs by accepting aliasing between main effects and two-component interactions [@PlackettBurman1946Design].
 
 Consider a workflow with three optional components, namely retrieval, a tool wrapper, and a learned surrogate. Testing every combination takes eight runs. A screen could instead use four, one with each component alone and one with all three together. Suppose retrieval and the wrapper help only when used together and the surrogate does nothing. Only the run with all three then improves, so the screen gives the surrogate the same credit as the other two. If the experiment cannot separate such effects, the apparent benefit remains conditional. Even a well-isolated effect then needs repeated evaluation to establish whether it recurs.
 
@@ -427,7 +418,7 @@ A matched comparison and its ablations may show a clear gain in quality or cost,
 
 A credible reliability record also looks past average pass rates to examine how badly the workflow fails and what recovery costs. Alongside mean performance, it tracks worst-case outcomes, blocking constraint violations, the fraction of automated decisions overridden by experts, and the human and machine time required to recover after a failure. Confidence estimates must also be calibrated against actual architectural outcomes. A workflow that succeeds $90\%$ of the time but reports maximum confidence during its failures poses a worse risk to an engineering team than one with the same pass rate and well-calibrated uncertainty estimates.
 
-When a surrogate or predictor returns PPA prediction intervals rather than binary pass/fail labels, their coverage is qualified as in @sec-proxy-mismatch-metric-gaming-and-calibration and tied to specific tool stages, prediction horizons, and condition distributions. Calibration measured on one workload, process node, design family, or toolchain cannot be assumed to hold once conditions shift [@OvadiaEtAl2019UncertaintyShift], so a new target setting requires remeasuring interval coverage and boundary error on the target cases. These measurements show how well the predictor's intervals hold under the new condition. The proposed design still needs its own checks for functional correctness and manufacturability.
+Calibration can deteriorate when conditions shift [@OvadiaEtAl2019UncertaintyShift]. When a surrogate reports PPA prediction intervals, the evaluator must therefore remeasure coverage and boundary error on the target cases using the qualification and transfer procedures of @sec-proxy-mismatch-metric-gaming-and-calibration and @sec-loop-patterns-across-stack. The proposed design still needs its own correctness and manufacturability checks.
 
 ### Separating Workflow Variance from EDA Tool Noise {#sec-system-apparatus-variance}
 
@@ -452,10 +443,8 @@ _area10 = {}
 for _r in _rc10:
     _area10.setdefault(_r["DesignName"], []).append(float(_r["ChipArea_um2"]))
 
-
 def _span10(v):
     return 100 * (max(v) - min(v)) / _med10(v)
-
 
 _spans10 = {k: _span10(v) for k, v in _area10.items()}
 _others10 = [v for k, v in _spans10.items() if k != "gcd"]
@@ -533,7 +522,7 @@ Both that upfront planning rule and the post-run interval also depend on distrib
 
 [^fn-heavy-tailed-eval-c10]: **Heavy-tailed distributions and extreme-value risk in physical optimization**: Place-and-route outcomes such as worst negative slack and wire congestion can be skewed or heavy-tailed. A small perturbation in initial macro placement can trigger routing detours or pin blockages that degrade timing far more than typical seed-to-seed variation.
 
-Within a single task, repeated sampling also underpins `pass@k`, which records whether at least one out of $k$ generated candidates achieves a binary pass and must always be reported alongside its underlying estimator and sampling conventions [@Chen2021Codex]. In hardware studies, `pass@k` is typically reported for module-level RTL generation, a Layer 1 setting where it carries two blind spots. First, crediting a task whenever any of $k$ samples passes its testbench conceals the engineering cost of evaluating the failed samples. In an automated flow, a single working module buried among dozens of expensive failures is of little practical use unless a fast check can identify it cheaply. Second, `pass@k` ignores integration work. A module that satisfies a standalone functional testbench can still violate system bus protocols, introduce clock-domain crossing hazards, or fail standard-cell synthesis. The engineering time spent diagnosing those faults never enters `pass@k`.
+Studies reporting `pass@k` must state the underlying estimator and sampling conventions [@Chen2021Codex]. In hardware studies, `pass@k` is typically reported for module-level RTL generation, a Layer 1 setting where it carries two blind spots. First, crediting a task whenever any of $k$ samples passes its testbench conceals the engineering cost of evaluating the failed samples. In an automated flow, a single working module buried among dozens of expensive failures is of little practical use unless a fast check can identify it cheaply. Second, `pass@k` ignores integration work. A module that satisfies a standalone functional testbench can still violate system bus protocols, introduce clock-domain crossing hazards, or fail standard-cell synthesis. The engineering time spent diagnosing those faults never enters `pass@k`.
 
 Unlike `pass@k`, workflow reliability asks how often an ordinary run succeeds under its declared budget and stopping rule. Its strict form, `pass^k`, is the probability that all $k$ independent runs on a task succeed. On one tool-use benchmark, a leading agent succeeded on fewer than half of the tasks overall, and it succeeded on all eight trials for fewer than a quarter of the retail tasks [@YaoEtAl2024TauBench]. Neither metric establishes physical validity or system-level integration feasibility beyond the narrow check used to define a pass.
 
@@ -561,15 +550,13 @@ Each sweep declares which axes vary and which stay fixed (@tbl-complete-workflow
 | Workflow configuration and information | Prompt or instruction policy, model or routing configuration, retrieval source, and represented-state freshness | Task population, legal actions, evaluator-owned tool access, checks, and reporting rules | Does the advantage depend entirely on one brittle configuration or a stale information state? |
 : **Sweeps test whether a workflow's measured advantage holds when conditions change.** For each factor family, the study either runs a matched test inside the declared population or states that the family remains untested. {#tbl-complete-workflow-condition-variation tbl-colwidths="[20,28,26,26]"}
 
-In the workload and software row of @tbl-complete-workflow-condition-variation, for instance, rerunning both workflows under a different compiler tests whether the gain depends on one specialized software path.
-
 Requiring a result to hold across a whole workload can change which workflow wins. One study gave the same model two setups for writing GPU kernels [@ChenEtAl2026JustGoal]. One was a specialized harness. The other was a general-purpose agent that received the objective, the constraints, and a rule for checking numerical accuracy, and then built its own tests. When each twenty-four-hour run optimized one of twelve input shapes, the general-purpose agent reached a geometric mean speedup of 1.18× over the reference kernels, and the harness reached 1.12×. When each twenty-four-hour run instead had to produce kernels that passed on every shape in an operator's workload, speedups measured on the same twelve shapes fell to 0.71× for the agent and 0.97× for the harness. A team that tested only single shapes would have found no overall speed advantage for the harness. The comparison covers four operators and one model, uses the authors' own reproduction of the harness, and does not show which part of the harness made the difference.
 
 Across all four factor families, a sweep can identify a tested condition where the workflow loses its advantage without locating the exact boundary between tested conditions. Carrying individual components into a new setting follows the transfer protocol of @sec-loop-patterns-across-stack.
 
 A single isolated task cannot support a program-wide claim. A test suite built for that scope must cover the program's architecture decisions, workloads, and designs, alongside its representations, tool stages, costs of reaching results, and failure consequences. The named engineering program sets that breadth; no study has to cover every kind of architecture work.
 
-Results from these experiments support four distinct scopes of claim depending on what was varied. Repeated runs on one task measure *repeatability* under fixed conditions. Evidence of *robustness* within the tested envelope comes from testing sensitivity to declared variations in operating conditions, seeds, apparatus settings, or the wording and encoding of the same design problem. Beyond a single task, held-out tasks drawn from the declared population provide evidence of *generalization* within that population, with uncertainty governed by the number of independent tasks and nested repeats. A *transfer* claim to a new design family, toolchain, or process node requires fresh target evaluation and any recalibration needed there (@sec-loop-patterns-across-stack).
+Results from these experiments support four distinct scopes of claim depending on what was varied. Repeated runs on one task under a fixed configuration and sampling policy measure *repeatability*. Evidence of *robustness* within the tested envelope comes from testing sensitivity to declared variations in operating conditions, apparatus settings, or the wording and encoding of the same design problem. Beyond a single task, held-out tasks drawn from the declared population provide evidence of *generalization* within that population, with uncertainty governed by the number of independent tasks and nested repeats. A *transfer* claim to a new design family, toolchain, or process node requires fresh target evaluation and any recalibration needed there (@sec-loop-patterns-across-stack).
 
 These four categories are distinct scopes of evidence, not automatic promotions from one level to the next. Strong repeatability on one task cannot resolve a broader workflow or program claim, and even generalization evidence across tasks must be weighed alongside architecture quality, component contribution, coordination, total cost, and failure consequences before it supports a program-wide advantage. The *supported*, *unsupported*, and *unresolved* statuses in @sec-negative-claims-scope-limits therefore apply separately to each named claim at its stated scope.
 
@@ -588,11 +575,9 @@ Comparing scores across runs of a single benchmark suite still requires the froz
 # CVDP Table 2, transcribed: book/contents/chapters/10-evaluation/data/fig-ch10-cvdp-category-gap/chapter10-cvdp-category-pass1.csv
 _cv = _rows10("book/contents/chapters/10-evaluation/data/fig-ch10-cvdp-category-gap/chapter10-cvdp-category-pass1.csv")
 
-
 def _cv_range(cid):
     vals = [float(r["pass_at_1_pct"]) for r in _cv if r["category_id"] == cid]
     return f"{min(vals):.0f}", f"{max(vals):.0f}"
-
 
 cv_rtl_lo, cv_rtl_hi = _cv_range("cid03")
 cv_chk_lo, cv_chk_hi = _cv_range("cid13")
@@ -617,17 +602,15 @@ Harness flaws arise in silicon-design evaluation when an uncalibrated testbench 
 
 ![**Flawed harnesses move agentic scores, and contamination flags rise with Verilog pass rates.** (a) An audit of agentic benchmarks found scores reachable without solving any task (top, up to 100 percent on SWE-Lancer) and errors of about 30 percentage points in opposite directions from flawed checks (bottom) [@ZhuEtAl2025AgenticBenchmarks]. (b) In an audit of VerilogEval and RTLLM, GPT-4o has the highest `pass@1` and is flagged on every problem by an output-distribution test (CDD, $\alpha = 0.05$) [@WangEtAl2025VeriContaminated]. The association varies across models, and a flag marks suspected overlap, not memorization of a given problem.](images/fig-benchmark-health-zero-point-contamination){#fig-benchmark-health-zero-point-contamination width="100%" fig-alt="Two-panel chart. (a) Two horizontal bar charts for agentic benchmarks, the upper with solid bars for scores reached without solving tasks on SWE-Lancer at 100 percent and tau-bench airline at 38 percent, and the lower with hatched bars for signed errors from flawed checks on KernelBench at plus 31 points and OSWorld Chrome at minus 28 points. (b) Scatter plot of reported pass at 1 on the vertical axis against the percentage of problems flagged for contamination on the horizontal axis for twelve models on VerilogEval, circles, and RTLLM, squares, with GPT-4o at full flagging and the highest pass rate on both benchmarks."}
 
-In panel (a) of @fig-benchmark-health-zero-point-contamination, harness flaws let an agent score up to 100% on SWE-Lancer without solving any task, and they shift scores by about 30 percentage points, in opposite directions, on two other multistep agent benchmarks [@ZhuEtAl2025AgenticBenchmarks]. Flawed checks inflated measured kernel correctness on KernelBench by 31 percentage points and underestimated one agent on OSWorld's Chrome tasks by 28 points through broken selectors.
+In panel (a) of @fig-benchmark-health-zero-point-contamination, flawed checks inflated measured kernel correctness on KernelBench by 31 percentage points and underestimated one agent on OSWorld's Chrome tasks by 28 points through broken selectors [@ZhuEtAl2025AgenticBenchmarks].
 
-Reward leaks and isolation failures instead let scores detach from the engineering work they claim to measure, as when ground-truth outputs are left in GPU memory where a candidate kernel could read them. On the airline subset of tau-bench, an agent that returns empty responses passes 38% of tasks because those tasks were designed to be impossible and the checker accepts an unchanged database without requiring a reply; on SWE-Lancer, the 100% score is possible because an agent can overwrite the grading tests. In hardware workflows, an explicit null baseline, such as an empty module holding reset high, tests whether the checker can award success without the required work.
+Reward leaks and isolation failures instead let scores detach from the engineering work they claim to measure, as when ground-truth outputs are left in GPU memory where a candidate kernel could read them. On the airline subset of tau-bench, an agent that returns empty responses passes 38% of tasks because those tasks were designed to be impossible and the checker accepts an unchanged database without requiring a reply. On SWE-Lancer, an agent can overwrite the grading tests. In hardware workflows, an explicit null baseline, such as an empty module holding reset high, tests whether the checker can award success without the required work.
 
-Panel (b) illustrates the narrower evidence supplied by contamination flags. In the 2025 audit it draws on, CDD flags a benchmark problem when a model's sampled outputs are unusually similar by token-level edit distance, a sign that the model may be reproducing memorized text [@WangEtAl2025VeriContaminated].[^fn-cdd-c10] The sign is ambiguous for hardware, because a capable model could also give nearly the same answer every time to a small, tightly specified module. GPT-4o has the highest functional pass rate on both benchmarks, including 60.3% `pass@1` on VerilogEval, and is flagged on every problem at the audit's reported CDD threshold of $\alpha = 0.05$. Other models' flag rates generally rise as $\alpha$ increases. GPT-3.5 is also flagged on nearly every problem, though the relationship is not a strict ranking: DeepSeek-Coder exceeds GPT-3.5's RTLLM pass rate with fewer contamination flags.
-
-[^fn-cdd-c10]: **CDD**: A contamination test introduced for general language-model benchmarks that measures how peaked the distribution of edit distances among a model's sampled outputs is; a model that repeatedly emits nearly identical text for a problem is more likely to have seen it in training [@DongEtAl2024GeneralizationMemorization]. VeriContaminated applies it to Verilog generation alongside a second, probability-based detector.
+Panel (b) illustrates the narrower evidence supplied by contamination flags. In the 2025 audit it draws on, CDD flags a problem when a model's sampled outputs are unusually similar by token-level edit distance [@DongEtAl2024GeneralizationMemorization]. The audit applies CDD alongside a second, probability-based detector [@WangEtAl2025VeriContaminated]. The sign is ambiguous for hardware, because a capable model could also give nearly the same answer every time to a small, tightly specified module. GPT-4o has the highest functional pass rate on both benchmarks, including 60.3% `pass@1` on VerilogEval, and is flagged on every problem at the audit's reported CDD threshold of $\alpha = 0.05$. Other models' flag rates generally rise as $\alpha$ increases. GPT-3.5 is also flagged on nearly every problem, though the relationship is not a strict ranking: DeepSeek-Coder exceeds GPT-3.5's RTLLM pass rate with fewer contamination flags.
 
 An association between flag rates and pass rates cannot by itself show that memorization caused individual passes. Stronger models may both memorize more training text and solve more novel problems. The audit's authors go further. They state that near-total contamination "explains" the superior performance of GPT-3.5 and GPT-4o and that VerilogEval's evaluation "likely relies on data memorized during these models' pre-training," while noting that CDD "does not work well" for LLaMA 2 [@WangEtAl2025VeriContaminated]. Because the flag rates cannot separate memorization from capability, we stop short of concluding that VerilogEval's scores rest on memorized data. Raw pass rates therefore need time-split holdouts and independent contamination screening before they can count as evidence of performance on unseen hardware tasks.
 
-Once a suite passes those harness and contamination checks, standardized benchmark reports must still publish per-task results before aggregate summaries, so that suite-level averages cannot hide per-problem anomalies. How a report aggregates those results depends on the quantity it summarizes. For normalized ratios across positive-valued tasks that share a common direction, the geometric mean preserves rankings when the reference baseline changes, provided the task set and weights stay fixed, whereas the arithmetic mean does not [@FlemingWallace1986HowNotToLie]. For a claim about total time or energy over a specified workload mix, the report instead aggregates total time or energy for each alternative first and then forms the ratio.
+Once a suite passes those harness and contamination checks, standardized benchmark reports must still publish per-task results before aggregate summaries, so that suite-level averages cannot hide per-problem anomalies. Follow the aggregation rules of @sec-evidence-specific-to-claim-and-scope: use geometric means for comparable normalized performance ratios [@FlemingWallace1986HowNotToLie], and aggregate time or energy across the specified workload mix before forming total-time or total-energy ratios.
 
 Standardized reports also document the run conditions behind those scores: random seeds, compute budgets, stopping criteria, failure rules, and reproduction scripts. Trajectory diagnostics supplement those per-task outcomes by showing how each run unfolded. They track the best supported design against cumulative cost, log failures by tool stage, and analyze post-failure corrections. They also watch for repeated states and check surrogate fidelity against ground-truth tool runs near decision boundaries.
 

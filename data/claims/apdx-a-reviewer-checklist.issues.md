@@ -19,3 +19,9 @@
 ## Author sign-off, 2026-11-07
 
 The author reviewed the agent-made text corrections in commit ca61a1cc (published in v0.2.29) and accepted all of them. Licensing and open-access status are out of scope for the manuscript text; they are the author's and legal's decision with the publisher, and the disclosure takes no position.
+
+## Retired in the 2026-12-23 trim of repeated material
+
+The IDs are not reused.
+
+- **CLM-A-018, retired.** The BOOM-Explorer and Ansor examples of differing objectives were deleted from Check 4.4.

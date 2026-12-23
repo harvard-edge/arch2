@@ -60,8 +60,6 @@ Public repositories can reduce the cost of collecting data, but file count alone
 
 CircuitNet's layouts can support a predictor of congestion or of supply-grid IR drop, the voltage lost when current ($I$) flows through the resistance ($R$) of the power-delivery wiring. QuArch's questions can probe architectural knowledge. Neither supplies the schedule-latency pairs needed for our mapping study. TenSet does supply such pairs, and TpuGraphs pairs compiled tensor graphs and their configurations with measured Tensor Processing Unit (TPU) run times [@PhothilimthanaEtAl2023TpuGraphs], yet both measure existing CPU, GPU, or TPU targets rather than a prospective NPU. They can pretrain or test a cost model, but they cannot answer the mapping question itself. A narrow collection can still cover one part of a study while the team obtains the remaining information elsewhere.
 
-Raw counts are difficult to compare across these collections. A module, a layout, a validated question, and a measured schedule execution carry very different information, so each dataset's size makes sense only in its own units.
-
 Whatever task a public dataset supports, collection filters still restrict which designs survive into it. Public source code often needs several screening and compilation steps before it yields even a synthesizable hardware module.[^fn-hls-synthesizability-c04] The OpenRTLSet C/C++ collection path (@fig-public-code-to-rtl) traces how sharply an initially large repository pool narrows during that process.
 
 [^fn-hls-synthesizability-c04]: **HLS synthesizability**: High-level synthesis compiles algorithms expressed in high-level languages (such as C/C++) into RTL. Synthesizable code must stay within a restricted subset of the language. Dynamic memory allocation (for example, `malloc`), unbounded recursion, and operating system calls are generally unsupported, and pointer use is limited, because a circuit needs statically determinable memory sizes, register counts, and scheduling bounds.
@@ -181,9 +179,7 @@ A fast evaluation tool can miss the effect that reverses a design comparison. A 
 
 A clean result from one tool therefore cannot establish a property that the tool does not model. A timing-closure report on a gate-level netlist says nothing about routed power-grid droop, and a transaction-level throughput estimate does not bound cycle-accurate tail latency when packets contend for the same on-chip link. Attaching these modeling limits to each observation lets a downstream method distinguish a fast early proxy from a measurement of the target property.
 
-Even within a single tool, hardware measurements depend on the operating conditions under which they were obtained. As an illustrative example, suppose static timing analysis on a multiplier reports a 1.1\ ns cycle time at a typical corner (0.85\ V, $25^\circ\text{C}$). Analyzing the same design at a second corner (0.72\ V, $125^\circ\text{C}$), or allowing the clock edge to reach different registers at slightly different times, can change whether the implementation closes timing.[^fn-timing-closure-c04] Both corners and the cycle time are assumed. They describe no particular multiplier or foundry process and say nothing about how large a violation would be. Whatever the actual values, a timing or power label is incomplete without the implementation and analysis conditions that produced it.
-
-[^fn-timing-closure-c04]: **Timing closure and operating corners**: Timing closure establishes that the analyzed paths meet their specified timing requirements, including setup and hold, under the selected models and constraints. Process, voltage, and temperature affect delays; the limiting corner can differ by path and check. Passing the required corners supports those timing claims; it is not a guarantee against every silicon failure.
+Even within a single tool, hardware measurements depend on the operating conditions under which they were obtained. Changing the operating corner or the relative arrival times of clock edges can change whether the same implementation closes timing. A timing or power label is therefore incomplete without the implementation and analysis conditions that produced it.
 
 In signoff practice, engineers collect those conditions into a scenario. The mode says how the chip is being used, such as normal operation or manufacturing test. One corner fixes the transistor conditions of process, voltage, and temperature, and a second fixes the assumed wire resistance and capacitance. The timing constraints state what the design must meet. Implementation tools analyze many such scenarios together, a practice known as multi-corner multi-mode analysis, and setup and hold checks are usually limited by different scenarios. Slack is the margin by which a path meets its requirement, and a negative value means that the path fails it. Two slack values can therefore be compared only once an engineer has confirmed that both runs placed the same requirement on that path. For the same reason, a timing label should name its scenario and constraint version as well as its value.
 
@@ -344,7 +340,7 @@ Synthetic training examples need similar checks, matched to their intended use, 
 
 A functional label is only as strong as the testbench behind it. Mutation analysis measures that strength by seeding small faults and counting how many the tests catch [@DeMilloLiptonSayward1978Hints]. A 2026 preprint applies it to the second release of RTLLM, a benchmark for RTL generation, and reports that most auditable designs fall below a 95 percent detection rate and that the tests for three of them catch none of the seeded faults [@Bhadra2026GateTruth].
 
-Finally, the extraction scripts that assemble tool outputs into table columns require the same scrutiny as the splits, because upstream parsing bugs can trigger *data cascades* that surface only as delayed errors in downstream work [@SambasivanEtAl2021DataCascades]. In architecture studies, a parser that drops a minus sign on timing slack or classifies license exhaustion as a design failure turns raw tool returns into mislabeled training examples. That label noise must be caught and corrected before it distorts what a model learns [@NorthcuttJiangChuang2021ConfidentLearning]. An unrecorded compiler flag or source transformation can similarly alter a comparison's meaning without leaving a trace in the feature columns. When the pipeline links every computed attribute back to its raw tool returns and extraction scripts, a reviewer can detect such bugs and determine which conclusions they affect.
+Finally, the extraction scripts that assemble tool outputs into table columns require the same scrutiny as the splits, because upstream parsing bugs can trigger *data cascades* that surface only as delayed errors in downstream work [@SambasivanEtAl2021DataCascades]. The resulting label noise must be caught and corrected before it distorts what a model learns [@NorthcuttJiangChuang2021ConfidentLearning]. An unrecorded compiler flag or source transformation can similarly alter a comparison's meaning without leaving a trace in the feature columns. When the pipeline links every computed attribute back to its raw tool returns and extraction scripts, a reviewer can detect such bugs and determine which conclusions they affect.
 
 ### Preserving Failed and Censored Execution Runs
 
@@ -406,9 +402,7 @@ To prevent such misapplied lessons, the team keeps three kinds of project record
 | **Project history** | Prior candidates, tool runs, failures, decisions, and rationale linked to conditions. | Check whether the conditions supporting an earlier conclusion still apply. |
 : **Before reusing knowledge, the team checks that it still fits the current project.** Models, documents, artifacts, and observations each answer part of that question, and no single source settles it. {#tbl-knowledge-objects tbl-colwidths="[20,34,46]"}
 
-These sources age at different rates and become outdated for different reasons. A general scheduling principle may remain valid after the interface specification needed to apply it has changed. If an outdated constraint from that specification enters an active evaluation loop, a proposal can be built, and even checked, against requirements the current design no longer has.[^fn-split-brain-c04] When a generator pulls a bus width or clock frequency from outdated documentation while targeting the current implementation, its proposal can be syntactically clean and internally consistent while violating the parameters governing the rest of the system (@fig-split-brain-causality).
-
-[^fn-split-brain-c04]: **Stale constraint optimization**: A proposal is generated or evaluated against an outdated requirement. It may pass checks using that same stale requirement while violating the current design's interface, timing, or functional obligations.
+These sources age at different rates and become outdated for different reasons. A general scheduling principle may remain valid after the interface specification needed to apply it has changed. If an outdated constraint from that specification enters an active evaluation loop, a proposal can be built, and even checked, against requirements the current design no longer has. When a generator pulls a bus width or clock frequency from outdated documentation while targeting the current implementation, its proposal can be syntactically clean and internally consistent while violating the parameters governing the rest of the system (@fig-split-brain-causality).
 
 ![**Outdated specifications can produce internally consistent designs that conflict with the current system.** A generator that reads a reference frozen at compiler V1, after the project has moved to V2, can produce a proposal that passes syntax checks yet still assumes V1 latencies and limits. A version check that compares the proposal's inputs with the current project catches that gap before tool dispatch.](images/fig-split-brain-causality){#fig-split-brain-causality width="100%" fig-alt="Timeline diagram with two lanes across three columns: then (compiler V1), now (compiler V2), and before tool dispatch. The current project moves from a V1 baseline to V2. A frozen reference written at V1 feeds a proposal that passes syntax checks but still assumes V1. A version check receives the proposal and the current version, compares V1 with V2, and catches the mismatch before any tool runs."}
 
@@ -436,9 +430,7 @@ Hardware description languages illustrate the consequences of this representatio
 
 [^fn-setup-hold-c04]: **Setup and hold times**: Timing requirements for a register's data input around the sampling clock edge. Setup time specifies how long the data must be stable before the edge; hold time specifies how long it must remain stable afterward, under the characterized conditions. A violation can cause metastability or incorrect capture.
 
-Protocol interfaces show that syntax is not enough at the behavioral level either. A model can generate a plausible token sequence that wires the wrong signals, violates an interconnect handshake, drops a reset condition, or references a stale module hierarchy. Consider a generated Advanced eXtensible Interface (AXI) Stream bridge that must throttle its upstream sender when its first-in, first-out (FIFO) buffer fills, but omits the `tready` backpressure path. A lightly loaded simulation without congestion may miss the defect, whereas traffic bursts that exceed the receiver's service and buffering capacity will overflow the buffer and lose data.[^fn-backpressure-c04] Whether omitting `tready` is actually a bug depends on the interface contract, since a receiver guaranteed to accept every transfer need not provide the signal [@Arm2021AXIStream].
-
-[^fn-backpressure-c04]: **Backpressure**: A mechanism, such as AXI Stream's `tready` signal, that lets a receiver pause upstream transfers. A receiver that cannot always accept arriving traffic needs backpressure or another flow-control arrangement. Without sufficient service, buffering, or flow control, sustained excess arrivals can overflow finite buffers and lose data.
+Protocol interfaces show that syntax is not enough at the behavioral level either. A model can generate a plausible token sequence that wires the wrong signals, violates an interconnect handshake, drops a reset condition, or references a stale module hierarchy. Consider a generated Advanced eXtensible Interface (AXI) Stream bridge that must throttle its upstream sender when its first-in, first-out (FIFO) buffer fills, but omits the `tready` backpressure path. A lightly loaded simulation without congestion may miss the defect, whereas traffic bursts that exceed the receiver's service and buffering capacity will overflow the buffer and lose data. Whether omitting `tready` is actually a bug depends on the interface contract, since a receiver guaranteed to accept every transfer need not provide the signal [@Arm2021AXIStream].
 
 More training on superficially similar text examples cannot establish that a generated bridge meets its flow-control obligations. Usable representations must therefore preserve both the circuit structure and the contextual contracts that allow verification tools and reviewers to catch such mistakes before silicon fabrication.
 
@@ -468,7 +460,6 @@ _path4d = (
     / "data" / "fig-hardware-representation-dilation.csv"
 )
 
-
 class _Raw4d:
     """Render inline without quotes, so Quarto emits the text unescaped."""
 
@@ -478,13 +469,11 @@ class _Raw4d:
     def __repr__(self):
         return self.text
 
-
 with open(_path4d, encoding="utf-8") as _fh:
     _lines4d = _fh.read().splitlines()
 _rows4d = list(_csv4d.DictReader(l for l in _lines4d if not l.startswith("#")))
 _meas4d = [r for r in _rows4d if r["status"] == "measured"]
 _ver4d = _re4d.search(r"pyslang (\S+?)\.\s", "\n".join(_lines4d[:3])).group(1)
-
 
 def _fit4d(rows, key="mean_token_distance", reps=10_000, seed=20260929):
     """Log-log OLS slope with a percentile bootstrap over files (as the study)."""
@@ -496,7 +485,6 @@ def _fit4d(rows, key="mean_token_distance", reps=10_000, seed=20260929):
     boots = [_np4d.polyfit(x[i], y[i], 1)[0] for i in (rng.integers(0, x.size, x.size) for _ in range(reps))]
     lo, hi = _np4d.percentile(boots, [2.5, 97.5])
     return slope, lo, hi
-
 
 dil_measured = len(_meas4d)
 dil_tree_files = sum(bool(r["mean_tree_distance"]) for r in _meas4d)
@@ -624,25 +612,20 @@ with open(
 ) as _fh:
     _ast4e = list(_csv4d.DictReader(_fh))
 
-
 def _med4e(rows):
     return _st4e.median(int(r["concrete_syntax_nodes"]) for r in rows)
 
-
 def _repo4e(name):
     return [r for r in _ast4e if r["dataset_name"] == name]
-
 
 def _ref_pct4e(name):
     rows = _repo4e(name)
     return 100 * sum(int(r["internal_hierarchy_depth"]) > 1 for r in rows) / len(rows)
 
-
 def _substantive4e(row):
     """True if the file has a parser diagnostic beyond a missing final newline."""
     codes = [c for c in row["syntax_diagnostic_codes"].split(";") if c]
     return any(c != "DiagCode(NewlineEOF)" for c in codes)
-
 
 _bench4e = [r for r in _ast4e if r["corpus_category"] == "AI benchmark reference RTL"]
 _prod4e = [r for r in _ast4e if r["corpus_category"] == "Production-oriented open RTL"]
@@ -711,10 +694,8 @@ _depths4e = [int(r["internal_hierarchy_depth"]) for r in _prod4e]
 ast_depth_max = max(_depths4e)
 ast_depth_median = _Raw4d(f"{_st4e.median(_depths4e):.0f}")
 
-
 def _clock_pct4e(rows):
     return 100 * sum(int(r["clock_like_event_signal_count"]) >= 2 for r in rows) / len(rows)
-
 
 ast_clock_prod = _Raw4d(f"{_clock_pct4e(_prod4e):.1f}")
 ast_clock_bench = _Raw4d(f"{_clock_pct4e(_bench4e):.1f}")
@@ -751,9 +732,7 @@ The two parses show which relationships a representation leaves implicit, and ho
 
 CIRCT and MLIR represent computation across progressive abstraction levels [@CIRCT], and each lowering step makes some properties explicit while discarding others. A loop schedule's array bounds and induction variables are explicit in a structured loop dialect such as `affine`, but disappear once the design is lowered to register-level dialects such as `seq`. A method that modifies the loop schedule after observing a timing violation at the register level therefore needs a link back to the abstraction level where those loop bounds live.
 
-Across the wider hardware and software stack, the formats in @tbl-representation-formats make the same trade-off. Source descriptions and compiler dialects make hierarchy, types, and transformation rules explicit, as in SystemVerilog [@IEEE2023SystemVerilog], Flexible Intermediate Representation for RTL (FIRRTL), and typed CIRCT dialects [@CIRCT; @Izraelevitz2017Chisel]. Structural representations such as and-inverter graphs (AIGs) and technology-mapped gate netlists instead strip away high-level control to expose Boolean logic nodes or cell pins. Neither group carries its full physical or dynamic context on its own. Gate-level timing still depends on cell libraries, interconnect models, and companion Synopsys Design Constraints (SDC) and Unified Power Format (UPF) files [@SynopsysSDC; @IEEE2024UPF],[^fn-timing-exceptions-c04] while workload observations supply dynamic context absent from circuit descriptions. Traces used with ChampSim [@GoberEtAl2022ChampSim] or Ramulator 2 [@LuoEtAl2024Ramulator2], for example, record only the events exposed by a particular capture setup.
-
-[^fn-timing-exceptions-c04]: **Timing exceptions**: In static timing analysis, `set_false_path` excludes specified path checks, for example on logically unreachable paths, while `set_multicycle_path` changes the launch/capture edge relationship for paths allowed multiple clock cycles. Improperly constructed timing exceptions in automated flows can hide real violations by declaring failing critical paths as false paths.
+Across the wider hardware and software stack, the formats in @tbl-representation-formats make the same trade-off. Source descriptions and compiler dialects make hierarchy, types, and transformation rules explicit, as in SystemVerilog [@IEEE2023SystemVerilog], Flexible Intermediate Representation for RTL (FIRRTL), and typed CIRCT dialects [@CIRCT; @Izraelevitz2017Chisel]. Structural representations such as and-inverter graphs (AIGs) and technology-mapped gate netlists instead strip away high-level control to expose Boolean logic nodes or cell pins. Neither group carries its full physical or dynamic context on its own. Gate-level timing still depends on cell libraries, interconnect models, and companion Synopsys Design Constraints (SDC) and Unified Power Format (UPF) files [@SynopsysSDC; @IEEE2024UPF], while workload observations supply dynamic context absent from circuit descriptions. Traces used with ChampSim [@GoberEtAl2022ChampSim] or Ramulator 2 [@LuoEtAl2024Ramulator2], for example, record only the events exposed by a particular capture setup.
 
 | **Artifact or representation** | **What it makes explicit** | **What requires additional information or checks** |
 | --- | --- | --- |
@@ -777,7 +756,7 @@ Because each format exposes a different slice of the system, a block diagram and
 
 ### Code, Graph, and Workload Embeddings
 
-Discrete syntax trees, compiler graphs, and gate-level netlists preserve exact types and wiring, but their variable size and combinatorial structure can make similarity retrieval and prediction expensive. A learned *embedding* maps selected information into a numeric vector whose coordinates capture task-specific relationships. It provides a compact view, not an exact replacement for the artifact. Vector representations draw on code passages, circuit graphs, and workload behavior, covering both learned embeddings and computed features:
+Discrete syntax trees, compiler graphs, and gate-level netlists vary in size, and their combinatorial structure can make similarity retrieval and prediction expensive. A learned *embedding* maps selected information into a numeric vector whose coordinates capture task-specific relationships. It provides a compact view, not an exact replacement for the artifact. Vector representations draw on code passages, circuit graphs, and workload behavior, covering both learned embeddings and computed features:
 
 1. **Code and document embeddings ($\mathbf{z}_{\text{code}} \in \mathbb{R}^n$):** Learned vectors derived from tokens, syntax trees, or source passages for retrieval and downstream code tasks.
 2. **Circuit and graph embeddings ($\mathbf{z}_{\text{graph}} \in \mathbb{R}^m$):** Graph neural network encodings that capture topology, logic depth, and proximity from AIGs, cell connectivity graphs, or floorplan adjacency grids.
@@ -818,23 +797,19 @@ An agent can use this state to retrieve an applicable design note, request a new
 
 ## Data Licensing, Privacy, and Provenance {#sec-architecture-data-access}
 
-To check the voltage crossing, the team needs to know which cells drive and receive the signal and under what conditions they operate. A representation can capture all of that, along with every other required electrical and physical domain, and still remain legally or operationally restricted. Production architecture relies on foundry process design kits (PDKs, such as TSMC N7 or N3 kits) and proprietary IP blocks governed by nondisclosure agreements (NDAs). Substituting an open cell library for that restricted collateral changes the technical question as well as the access terms. Consider a surrogate calibrated on an educational library such as Nangate45. In a 3\ nm implementation, transistor behavior, wire parasitics,[^fn-wire-parasitics-c04] and cell footprints differ. Without a measurement of how well the surrogate transfers, we cannot infer its accuracy at 3\ nm from that calibration alone. A dataset therefore has to record both its technical conditions and its legal boundaries, including PDK revisions, NDA scopes, tool license terms, and permitted recipients, so that an architect never mistakes an accessible academic proxy for evidence about a production process.
-
-[^fn-wire-parasitics-c04]: **Wire parasitics**: The distributed resistance ($R$) and capacitance ($C$) associated with physical on-chip interconnects.
+To check the voltage crossing, the team needs to know which cells drive and receive the signal and under what conditions they operate. A representation can capture all of that, along with every other required electrical and physical domain, and still remain legally or operationally restricted. Production architecture relies on foundry process design kits (PDKs, such as TSMC N7 or N3 kits) and proprietary IP blocks governed by nondisclosure agreements (NDAs). Substituting an open cell library for that restricted collateral changes the technical question as well as the access terms. Consider a surrogate calibrated on an educational library such as Nangate45. In a 3\ nm implementation, transistor behavior, wire resistance and capacitance, and cell footprints differ. Without a measurement of how well the surrogate transfers, we cannot infer its accuracy at 3\ nm from that calibration alone. A dataset therefore has to record both its technical conditions and its legal boundaries, including PDK revisions, NDA scopes, tool license terms, and permitted recipients, so that an architect never mistakes an accessible academic proxy for evidence about a production process.
 
 Even when a team holds legitimate access to production collateral, it cannot assume that the governing agreements grant a blanket right to use those files in machine learning workflows. Foundry PDKs, commercial interconnect IP such as PCIe or DDR controllers, Liberty (`.lib`) timing files, and Library Exchange Format (LEF) physical layouts each carry separate legal limits on whether a team may train on them, retrieve from them, transform them, or redistribute them.[^fn-physical-formats-c04] Permission to integrate an IP block into an internal chip does not establish permission to send it to an external large language model endpoint or incorporate it into a public training corpus. This is our interpretation of those limits, and each team should check its own agreements. Even for public text datasets, an audit found license terms frequently missing or wrong on widely used hosting sites [@LongpreEtAl2024DataProvenance].
 
 [^fn-physical-formats-c04]: **Physical design collateral (`.lib` and LEF)**: Liberty (`.lib`) timing libraries supply characterized cell propagation delays, setup-and-hold tables, and leakage values across operating corners. LEF files provide abstract cell boundaries, pin geometries, and metal routing obstructions required for macro placement and routing.
 
-The governing agreements can also limit where the work runs. Proprietary netlist fragments, SPICE decks, and place-and-route reports can require running models inside permitted environments, often on premises. Auditing whether generated RTL reproduces proprietary collateral therefore requires logging the provenance of retrieved context and running similarity checks inside those secure environments without exposing the protected IP.
+The governing agreements can also limit where the work runs. Proprietary netlist fragments, SPICE decks, and place-and-route reports can require running models inside permitted environments, often on premises. These restrictions also govern provenance and similarity checks on generated RTL (@sec-governing-tapeout-commitments).
 
 These legal boundaries also limit what an outside reviewer can reproduce. While public benchmarks built on open PDKs (such as SkyWater 130\ nm [@SkyWater2020SKY130PDK] or IHP 130\ nm [@IHPOpenPDK]) allow researchers to compare methods under open conditions, claims about commercial production nodes still depend on private foundry verification. Teams can narrow this gap by adapting "Datasheets for Datasets" to computer architecture [@GebruEtAl2021Datasheets]. They can publish permitted schemas, collection procedures, toolchain manifests, artifact hashes, and evaluation policies, so that independent reviewers can audit the structure of a study while proprietary silicon collateral stays in approved environments. Teams also need those schemas, provenance links, and access limits in their own design work. When they hand a problem to a design method, they must include them in an explicit handoff that specifies what the method may change and how its proposals will be checked.
 
 ## Handing a Represented Problem to a Method
 
 A method needs to know which information it can use now, which changes it can express, and which observations it must obtain before comparing candidates. Those answers connect the dataset to the live design state. They also prevent a retrieved design note from passing as a current constraint or a planned simulation from appearing as an available training example.
-
-In the prospective Lighthouse mapping study, the workload and target descriptions define the intended comparison, but no timing dataset or working compiler backend has yet been built. Even before any runs take place, the team can represent the operator shapes, candidate schedules, required numerical behavior, and observations to collect without claiming that those observations already exist. A future agent could then consult an applicable scheduling example, propose a schedule a compiler can build, and request an evaluation. Each step draws on a different part of that information.
 
 ::: {.callout-design-principle title="Represent what the decision must preserve"}
 **The principle:** When a representation leaves out a constraint the decision depends on, a check that reads only that representation cannot catch a violation. The team must therefore encode every such constraint explicitly or link the representation to the source and check that establish it.
@@ -884,7 +859,7 @@ Once a representation defines which candidates can reach evaluation, the handoff
 | **Missing information to retain** | The timing dataset and working backend are not yet available; kernel observations alone will not establish full-frame behavior. | No target-process memory model is available, and no cycle-level run has been made; layout congestion, thermal behavior, and IR drop remain outside the screening observations. |
 : **What each study can use now, and what it still has to measure.** Both studies are prospective. The mapping study varies the software on a fixed accelerator target, and the cache study varies the hardware under fixed software. {#tbl-represented-problem tbl-colwidths="[22,39,39]"}
 
-The dependencies and required observations explain why the two studies cannot share a collection policy blindly. A new software schedule changes the access stream, so the mapping study must capture the candidate's behavior. The cache study holds the binary fixed, but still needs a model that captures the timing feedback relevant to its question. In both cases, a missing measurement remains explicit even when a cheap estimate is available.
+The cache study holds the binary fixed, but still needs a model that captures the timing feedback relevant to its question.
 
 The team can link to existing specifications, experiment databases, and versioned artifacts without copying them into a new document. For each source, the handoff must tell the method what still applies, how it may use the material, and what information is missing. The design system can then tell when it can reuse an observation and when it must obtain a new one. It can also distinguish a proposed candidate from one whose behavior has been established.
 
@@ -892,15 +867,15 @@ The team can link to existing specifications, experiment databases, and versione
 
 We do not yet know how much a design system can learn from the available observations, or which relationships it must preserve as the design changes.
 
-- **How should we train models and collect data when many tool runs crash, time out, or fail physical checks?** CircuitNet, a public physical-design dataset, excluded failed runs from its original release [@ChaiEtAl2022CircuitNet], yet training surrogates only on the layouts that survive omits observations near the physical feasibility boundary. Different failures carry different lessons. A setup failure at the target frequency gives a left-censored bound on the clock rate that the implementation can sustain, whereas an EDA router timeout leaves circuit delay unresolved. Dense fanout or pin crowding can also make those missing outcomes depend on the candidate itself. Survival-aware training can use qualified censored bounds, while unresolved physical outcomes require separate treatment. We still need training objectives and active data-collection policies that preserve these distinctions when tool licenses are scarce, so that a team can decide whether to diagnose an aborted run, sample nearby legal configurations, or record a supported feasibility boundary.
+- **How should we train models and collect data when many tool runs crash, time out, or fail physical checks?** CircuitNet, a public physical-design dataset, excluded failed runs from its original release [@ChaiEtAl2022CircuitNet], yet a surrogate trained only on the layouts that survive lacks the failed runs that would help locate the physical feasibility boundary. Survival-aware training can use qualified censored bounds, while unresolved physical outcomes require separate treatment. We still need training objectives and active data-collection policies that preserve these distinctions when tool licenses are scarce, so that a team can decide whether to diagnose an aborted run, sample nearby legal configurations, or record a supported feasibility boundary.
 
-- **How do we split hardware datasets into training and test sets when parameterized generators share circuit structure across configurations?** A row split can test unseen configurations within a familiar Chisel, FIRRTL, or SystemVerilog `generate` template. If the claim concerns new design families, however, shared templates across training and test sets can make familiar circuit structure look like evidence of cross-family transfer. Protein and molecular benchmarks treat a similar risk directly. TAPE reports a test set of fully held-out protein families beside a random split [@RaoEtAl2019TAPE], and MoleculeNet recommends splits that separate molecules by core structure for several of its datasets because a random split is not always the best test [@WuEtAl2018MoleculeNet]. We know of no agreed distance metric for hardware designs, and putting every design from a parameterized generator into the same set can starve the training set of structural variety. Similarity could be measured on elaborated netlists or on syntax trees, and we do not yet know which measure would match a split to the actual generalization claim, from interpolating queue depths inside a known template to extrapolating across new interconnect topologies.
+- **How do we split hardware datasets into training and test sets when parameterized generators share circuit structure across configurations?** Protein and molecular benchmarks address similar risks. TAPE reports a test set of fully held-out protein families beside a random split [@RaoEtAl2019TAPE], and MoleculeNet recommends splits that separate molecules by core structure for several of its datasets because a random split is not always the best test [@WuEtAl2018MoleculeNet]. We know of no agreed distance metric for hardware designs, and putting every design from a parameterized generator into the same set can starve the training set of structural variety. Similarity could be measured on elaborated netlists or on syntax trees, and we do not yet know which measure would match a split to the actual generalization claim, from interpolating queue depths inside a known template to extrapolating across new interconnect topologies.
 
 - **How can a hardware representation admit unconventional topologies while ruling out electrical and protocol violations by construction?** A flat stream of text tokens permits edits that drop flow-control backpressure signals or omit voltage level shifters across power domains, leaving downstream simulation and implementation tools to find the defects. Restricting a method to checked configurations within a fixed template can prevent some malformed proposals, but excludes structural changes the template cannot express. The challenge is to expose more legal changes while preserving the invariants that static checks can establish and identifying which protocol and electrical properties still need deeper verification.
 
-- **How can compilers and synthesis tools trace a physical timing or routing failure back to the high-level design choice that caused it?** To explain a physical failure, an architect may need the original loop bounds, tile dimensions, or buffer-staging rules. Compilers and synthesis tools strip that information away as they lower a computation from high-level MLIR tensor dialects (`linalg` and `affine`) through CIRCT structural dialects (`comb` and `seq`) into a technology-mapped gate netlist. That loss occurs right where logic restructuring, sequential retiming, and placement expose physical wire delay and routing congestion. Retiming, for example, moves registers across combinational logic while preserving cycle-visible input/output behavior. Once synthesis flattens module boundaries and restructures the logic within them, an architect or search tool can no longer map a critical-path violation or congestion hotspot cleanly back to the upstream loop schedule or scratchpad banking choice. One path is to carry provenance graphs through logic optimization and physical synthesis without blocking the cross-boundary transformations that make hardware efficient. Another is to restrict those transformations so that the link survives. How much efficiency, if any, would those restrictions cost compared with unrestricted synthesis?
+- **How can compilers and synthesis tools trace a physical timing or routing failure back to the high-level design choice that caused it?** Logic restructuring, flattening, and sequential retiming can obscure the relationship between a critical-path violation or a routing congestion hotspot and the original loop bounds, tile dimensions, or scratchpad banking choice. Retiming, for example, moves registers across combinational logic while preserving cycle-visible input/output behavior. One path is to carry provenance graphs through logic optimization and physical synthesis without blocking the cross-boundary transformations that make hardware efficient. Another is to restrict those transformations so that the link survives. How much efficiency, if any, would those restrictions cost compared with unrestricted synthesis?
 
-- **How can dynamic workload summaries stay predictive when compiler changes rewrite the executed instruction stream?** Classical trace summaries such as SimPoint basic block vectors ($w_{\text{BBV}}$) count dynamic execution against the static basic blocks of a fixed binary. Compiler transformations such as loop fusion, tiling, or vector register grouping invalidate those coordinates and shift cache-miss and memory-bank contention patterns. Reprofiling full execution traces after every schedule edit makes joint hardware–software search far too slow. Reusing embeddings captured under an older schedule, however, leaves the performance predictor blind to newly introduced memory stalls. A factorized representation might separate an algorithm's intrinsic data-reuse structure from schedule-dependent memory traffic. A simpler tool might only signal when a schedule change is large enough to require a fresh trace. Which of the two keeps predictions reliable at lower cost is still open.
+- **How can dynamic workload summaries stay predictive when compiler changes rewrite the executed instruction stream?** Compiler transformations can invalidate basic block vectors ($w_{\text{BBV}}$) and shift cache-miss and memory-bank contention patterns. Reprofiling full execution traces after every schedule edit makes joint hardware–software search far too slow. A factorized representation might separate an algorithm's intrinsic data-reuse structure from schedule-dependent memory traffic. A simpler tool might only signal when a schedule change is large enough to require a fresh trace. Which of the two keeps predictions reliable at lower cost is still open.
 
 ## Summary
 
