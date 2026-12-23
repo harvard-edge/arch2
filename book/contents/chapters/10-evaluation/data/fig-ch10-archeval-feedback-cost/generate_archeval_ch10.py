@@ -13,6 +13,8 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.colors import to_rgba
+from matplotlib.lines import Line2D
 
 ROOT = Path(__file__).resolve().parents[6]
 sys.path.insert(0, str(ROOT))
@@ -35,12 +37,9 @@ AGENTS = [
 ]
 
 
-LABEL_OFFSETS = {
-    ("GPT-5.5", "L2"): (-3, 5),
-    ("GPT-5.5", "L1"): (5, -7),
-    ("Gemini 3.5 Flash", "L1"): (-5, -8),
-    ("Gemini 3.5 Flash", "L2"): (5, 2),
-}
+# The source calls these settings L1, L2, and L3. The figure spells them out because
+# the book uses "Layer 1" to "Layer 3" for something else.
+SETTINGS = [("L1", "Full harness"), ("L2", "Container"), ("L3", "Agent only")]
 
 
 def rows(name):
@@ -63,34 +62,24 @@ def main():
         ys = [float(pts[s]["geomean_norm_perf"]) for s in ("L1", "L2", "L3")]
         ax1.plot(xs, ys, color=color, lw=1.0, zorder=2)
         for s, x, y in zip(("L1", "L2", "L3"), xs, ys):
-            filled = s != "L3"
+            face = {"L1": color, "L2": to_rgba(color, 0.35), "L3": "white"}[s]
+            ax1.scatter([x], [y], marker=marker, s=28, zorder=3, color="white")
             ax1.scatter(
                 [x],
                 [y],
                 marker=marker,
-                s=26,
-                zorder=3,
+                s=28,
+                zorder=4,
                 edgecolor=color,
                 linewidth=0.9,
-                facecolor=color if filled else "white",
-            )
-            dx, dy = LABEL_OFFSETS.get((short, s), (4, 3))
-            ax1.annotate(
-                s,
-                (x, y),
-                textcoords="offset points",
-                xytext=(dx, dy),
-                ha="right" if dx < 0 else "left",
-                fontsize=FONT_SIZES["note"],
-                color=COLORS["muted"],
-                zorder=4,
+                facecolor=face,
             )
         ax1.plot([], [], color=color, marker=marker, ms=3.5, lw=1.0, label=short)
     ax1.axhline(1.0, color=COLORS["muted"], lw=0.7, ls=(0, (4, 3)), zorder=1)
     ax1.set_xscale("log")
     ax1.set_yscale("log")
     ax1.set_xlim(0.1, 7)
-    ax1.set_ylim(0.3, 3.2)
+    ax1.set_ylim(0.3, 4.2)
     ax1.set_xticks([0.1, 0.3, 1, 3])
     ax1.set_xticklabels(["0.1", "0.3", "1", "3"])
     ax1.set_yticks([0.5, 1, 2])
@@ -98,8 +87,21 @@ def main():
     ax1.minorticks_off()
     ax1.set_xlabel("Mean tokens per run (millions)", fontsize=FONT_SIZES["label"])
     ax1.set_ylabel("Geometric mean vs. baseline", fontsize=FONT_SIZES["label"])
-    ax1.legend(
+    agents = ax1.legend(
         loc="lower right", frameon=False, fontsize=FONT_SIZES["note"], handlelength=1.6
+    )
+    ax1.add_artist(agents)
+    ink = COLORS["muted"]
+    faces = [ink, to_rgba(ink, 0.35), "white"]
+    ax1.legend(
+        handles=[
+            Line2D([], [], ls="", marker="o", ms=4, mec=ink, mew=0.9, mfc=f, label=name)
+            for f, (_, name) in zip(faces, SETTINGS)
+        ],
+        loc="upper left",
+        frameon=False,
+        fontsize=FONT_SIZES["note"],
+        handletextpad=0.3,
     )
 
     n_challenges = len({r["challenge_id"] for r in l3})
@@ -152,7 +154,7 @@ def main():
         fontsize=FONT_SIZES["note"],
     )
     ax2.set_xlim(-0.6, 3.6)
-    ax2.set_ylabel("L3 result per challenge vs. baseline", fontsize=FONT_SIZES["label"])
+    ax2.set_ylabel("Agent-only result vs. baseline", fontsize=FONT_SIZES["label"])
 
     for ax, tag in ((ax1, "(a)"), (ax2, "(b)")):
         ax.text(

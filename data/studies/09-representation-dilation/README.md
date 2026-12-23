@@ -101,8 +101,10 @@ common ancestor cannot be recovered. One measured file,
 `bsg_fifo_1r1w_small.sv`, has eight token-distance pairs but no tree distance:
 all of its uses come through `.*` wildcard port connections, which have no
 name node. The remaining 17 files have partial tree coverage. Per-file counts
-are recorded in `def_use_pairs` and `tree_pairs`; the two panels therefore
-use different available pair sets.
+are recorded in `def_use_pairs` and `tree_pairs`; panels (a) and
+(b) therefore use different available pair sets. Panel (c) plots, for the 336 files
+that `tree_baseline_by_file.csv` marks `compared`, the mean tree path to a
+signal's own uses against the mean tree path to uses of a different signal.
 
 ## Coverage
 

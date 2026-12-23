@@ -3,8 +3,8 @@
 Static figures used by the chapter (hand-authored schematics unless noted):
 
 - `ch05-cover-map`: chapter opening map (schematic).
-- `fig-role-method-map`: many-to-many relationship among engineering roles,
-  method families, concrete techniques, inspectable outputs, and next checks.
+- `fig-role-method-map`: three illustrative ways to fill the search, propose, and
+  screen roles in the datapath study, with the same checks for each.
 - `fig-method-selection-guide`: conditional recipe for choosing direct
   evaluation, a conventional method, prediction, generation, optimization, or a
   justified composition from the limiting work.
@@ -14,7 +14,6 @@ Static figures used by the chapter (hand-authored schematics unless noted):
 
 Executable Quarto figures in the chapter:
 
-- `fig-eval-fidelity-latency`: schematic tool-to-property matrix.
 - `fig-ch05-kernel-funnel`: correct and correct-and-faster KernelBench one-shot
   results, read from `book/contents/chapters/05-methods/data/fig-ch05-kernel-funnel/chapter5-kernelbench-funnel.csv`.
 - `fig-ai-study-result`: recorded SCALE-Sim systolic-array study, read from

@@ -157,6 +157,23 @@ def test_html_hub_link_normalization_restores_root_links(tmp_path: Path) -> None
     assert 'href="/book/index.html"' in page.read_text(encoding="utf-8")
 
 
+def test_home_page_chapter_references_read_as_chapters(tmp_path: Path) -> None:
+    page = tmp_path / "index.html"
+    page.write_text(
+        '<a href="c.html" class="quarto-xref"><span>6&nbsp; Execution Harnesses</span></a>'
+        '<a href="b.html" class="quarto-xref"><span>B&nbsp; Laws</span></a>'
+        '<a href="d.html" class="quarto-xref"><span>Section 1.5</span></a>',
+        encoding="utf-8",
+    )
+
+    assert arch2_cli.normalize_html_chapter_refs(tmp_path) == 2
+    text = page.read_text(encoding="utf-8")
+    assert "<span>Chapter&nbsp;6</span>" in text
+    assert "<span>Appendix&nbsp;B</span>" in text
+    assert "<span>Section 1.5</span>" in text
+    assert arch2_cli.normalize_html_chapter_refs(tmp_path) == 0
+
+
 def test_epubcheck_is_a_pinned_required_gate(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
