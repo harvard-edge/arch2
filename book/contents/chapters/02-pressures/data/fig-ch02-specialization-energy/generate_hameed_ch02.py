@@ -32,8 +32,8 @@ STAGES = [
     ("ASIC", "ASIC"),
 ]
 COMPONENTS = [
-    ("IF", "Instruction fetch"),
-    ("Pipeline", "Pipeline registers"),
+    ("IF", "Instruction fetch and\ndecode, incl. I-cache"),
+    ("Pipeline", "Pipeline registers,\nbuses, and clocking"),
     ("D-cache", "Data cache"),
     ("Control", "Control"),
     ("RegFile", "Register file"),
@@ -97,7 +97,7 @@ def main():
         ax1.text(
             g * 1.25,
             yi,
-            f"{g:.0f}×",
+            f"≈{g:.0f}×" if g == 10 else f"{g:.0f}×",  # source: "almost 10x"
             va="center",
             fontsize=FONT_SIZES["annotation"],
             fontweight="bold",

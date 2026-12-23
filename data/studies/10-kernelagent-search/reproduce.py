@@ -236,7 +236,7 @@ def main():
             label=s["label"],
         )
     axes[1].set(
-        title="(b) Different tasks, different search histories",
+        title="(b) Lowest time relative to Round 1, by operator",
         ylabel="Lowest recorded time / Round 1 time",
         ylim=(0, 1.13),
     )

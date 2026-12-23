@@ -144,6 +144,7 @@ local acronyms = {
   ["VCD"] = "value change dump: An ASCII-based industry standard waveform file format capturing signal value transitions during digital logic simulation.",
   ["VHDL"] = "VHSIC (Very High Speed Integrated Circuit) Hardware Description Language: An IEEE standard hardware description language used to model, simulate, and synthesize digital and mixed-signal electronic systems.",
   ["VLA"] = "vector-length-agnostic: A property of code written to adapt to the vector lengths supported by a compatible instruction set, without recompilation for each length.",
+  ["VLIW"] = "very long instruction word: A processor organization in which the compiler packs several independent operations into one wide instruction that the hardware issues together.",
   ["VLSI"] = "very-large-scale integration: The process of creating integrated circuits by combining millions or billions of MOS transistors onto a single silicon chip.",
   ["WSC"] = "warehouse-scale computing: Massive datacenter computing systems engineered as a unified, coordinated warehouse of compute nodes, storage, and networking.",
   ["WSE"] = "Wafer-Scale Engine: A Cerebras processor that integrates compute, memory, and communication across a silicon wafer.",

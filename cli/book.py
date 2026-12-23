@@ -6765,6 +6765,15 @@ CMOS_ABBREVIATIONS: dict[str, tuple[str, bool, str, str, str, str, bool]] = {
         r"Total Store Order",
         True,
     ),
+    "VLIW": (
+        "very long instruction word",
+        False,
+        "a",
+        "hardware",
+        "A processor organization in which the compiler packs several independent operations into one wide instruction that the hardware issues together.",
+        r"very long instruction[- ]word",
+        False,
+    ),
     "WSC": (
         "warehouse-scale computing",
         False,

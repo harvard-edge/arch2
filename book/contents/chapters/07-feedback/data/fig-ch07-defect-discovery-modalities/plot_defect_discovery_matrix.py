@@ -113,7 +113,7 @@ def main() -> None:
     ax1.text(
         15.8,
         5.45,
-        "solid: non-simulation\nhatched: simulation",
+        "solid green: non-simulation\nhatched blue: simulation\npale gray: unknown",
         ha="right",
         va="center",
         fontsize=4.9,

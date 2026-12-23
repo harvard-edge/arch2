@@ -261,7 +261,7 @@ def generate_figure(out_dir: Path | None = None):
     fig.text(
         0.075,
         0.323,
-        "CPU: 4-year sample maxima, 1971–2021 (Rupp), without GPU and Xeon Phi records.",
+        "CPU: 4-year sample maxima, 1971–2021 (Rupp), excluding inferred GPU and Xeon Phi records.",
         fontsize=FONT_SIZES["annotation"],
         color=grey,
     )

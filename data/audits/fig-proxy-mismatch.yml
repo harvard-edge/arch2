@@ -1,83 +1,43 @@
 figure: fig-proxy-mismatch
-producer: session fe4868b7
-auditor: red-team-round5-ch05-baseline-second 2026-11-02
-audited_on: '2026-11-02'
+producer: claude session 1a5e28de (current caption and alt text); data and generator as recorded in data/datasets/provenance.yml
+auditor: codex-caption-c05 2026-12-23
+audited_on: '2026-12-23'
 inputs:
-  caption: 5c394c00e5e2b2d645561442d775d2e537a4c76176d82c206e2d9f24dc7f7264
+  caption: 17787838c762cd3d3b0ac56be99432d42ffb8a182d889bd03fd27716dd548983
   data/studies/ai_systolic_array_study/recorded/reference/study_results.json: dbd9a1a1fb73c7d1a54ea5bcd923e3b752f2c5294e98650da98c2a9e68cbb3cd
-source_check: 'Primary source for every plotted value is the twelve retained SCALE-Sim report sets under data/studies/ai_systolic_array_study/recorded/reference/runs.
-  A new script, written from the protocol text without reusing replay.py metric code, recomputed cycles, utilization,
-  score, reads, and writes from the raw COMPUTE_REPORT and DETAILED_ACCESS_REPORT files; all twelve evaluations
-  match study_results.json. The simulator itself was refetched: scalesim-3.0.0 wheel from PyPI, sha256 009f202d8469eb8a0ea4475dc378e5c94c162caed02953a29c28747cddfd6d07,
-  uploaded 2025-08-13. scalesim/topology_utils.py and compute/systolic_compute_ws.py were read: GEMM maps K to row
-  folds and N to column folds, and M to the temporal term. Citation metadata for RajEtAl2025ScaleSimV3 was compared
-  with Crossref for DOI 10.1109/ISPASS64960.2025.00026 (title, pages 186-200, venue, year agree). The paper body
-  was not read; the citation only identifies the simulator. Protocol file, model response, and schema hashes were
-  recomputed; the retained prompt hashes to 36e0167a, not the recorded ec12df20, as the caption states. git show
-  of f5516e52e confirms the protocol file, model response, and results entered git in one commit dated 2026-07-15T01:05:58Z,
-  6.57 hours after the logged simulation end.'
+source_check: In data/studies/ai_systolic_array_study checked context/pre_registration.yaml, recorded/model/original_response.json
+  and provenance.json, recorded/reference/execution_provenance.json, runs/*/inputs and per-layer COMPUTE_REPORT.csv
+  and DETAILED_ACCESS_REPORT.csv against study_results.json. One proposal call recorded without repair.
+  SHA256 of context/model_prompt.md starts 36e0167a versus ec12df20 in protocol. Protocol specifies the
+  score and omits the write comparison. The response and heuristic both include 16x64.
 rerun:
-  command: python3.11 -m venv V; V/bin/pip install scalesim==3.0.0 numpy==1.26.4; copy data/studies/ai_systolic_array_study
-    to scratch; V/bin/python replay.py replay --output <new scratch dir>; python3 replay.py verify
-  result: verify passed 75 file hashes. Replay on Python 3.11.15, numpy 1.26.4, pandas 3.0.6 matched all twelve
-    runs, and all three report files of every run are byte-identical to the retained copies. Elapsed about 21 s
-    including verification. The figure cell was extracted from the qmd and run in scratch against a copy of book/_python,
-    book/_styles, and study_results.json; plotted values equal the recomputed values.
+  command: In scratch with copied study and Python 3.11, SCALE-Sim 3.0.0 and NumPy 1.26.4 run python study/replay.py
+    verify then python study/replay.py replay --output "$PWD/rebuilt". Run python3 check.py for independent
+    CSV aggregation and python render.py for extracted QMD cells with Agg. Used 07-feedback.qmd.
+  result: Verified 75 archived hashes and matched all twelve simulations. Execution log reports no simulation
+    failures in 19.05 s. Replay took 37.047 s within logged 5–90 s expectations. runs.jsonl keeps two
+    failed dependency trials and a successful 13.673 s replay, with one overwritten failure log disclosed.
+    Inspected five distinct plotted shapes. Summing DRAM OFMAP Writes gives 204,863 and 409,726 at 13,917
+    cycles apiece. Ratio 2.0. Unweighted utilization 41.196% gives 33,782.40 for each. Caption and alt
+    match both axes.
 attempts:
-- attack: 'Transcription: recomputed all plotted points from raw DETAILED_ACCESS_REPORT and COMPUTE_REPORT.'
+- attack: Test duplicate suppression. Repeated original shapes across arms have identical coordinates.
+    Separate transposed probes do not enter the scatter.
   outcome: survived
-  detail: Points (13917, 204863), (13917, 409726), (19405, 819389), (25277, 204863), (17757, 102400) match; the
-    deduplicated eight arm runs give five shapes and none is clipped by the fixed axis limits. 409,726 is exactly
-    twice 204,863.
-- attack: 'Post-hoc metric selection flatters the baseline: checked every retained counter between the two shapes.'
+- attack: Distinguish SRAM from DRAM. Summing ceil(K/rows) times M times N reproduces SRAM writes across
+    shapes. Baseline and wide have 204,800 and 409,600 SRAM writes for 32,768 outputs. DRAM ratios to
+    outputs are about 6.3 and 12.5.
   outcome: survived
-  detail: 'The prose discloses the metric was chosen after the run and reports counters that disagree: SRAM reads
-    184,320 against 286,720, DRAM reads tied at 129,024, total accesses 825,407 against 1,132,670. All recomputed.
-    Stall Cycles, also tied at 0, is omitted; see findings.'
-- attack: 'Writes scaling is an artifact or fails on some shape: tested the stated row-halving law and traced its
-    cause.'
+- attack: Try counterexamples to dominance. Wide has fewer SRAM reads (184,320 vs 286,720), equal DRAM
+    reads (129,024), and more total accesses (1,132,670 vs 825,407). Dominance is confined to the plotted
+    pair of metrics.
   outcome: survived
-  detail: SRAM writes x rows = 6,553,600 for all twelve evaluations, and DRAM writes track within 0.1%. Writes equal
-    the sum of ceil(K/R) x M x N, so they count repeated partial-sum writes, against 32,768 distinct output words.
-    The law fails at 128x8 (53,248) because K = 192 does not divide by 128, but 128x8 was not evaluated and the
-    prose is scoped to evaluated shapes.
-- attack: 'Does the write gap imply a timing consequence the caption denies or implies: reran both shapes at 4 words
-    per cycle in scratch.'
+- attack: Check latency and contention. Including prefetch breaks the cycle tie. Both report zero stall
+    cycles at configured bandwidth 64. Neither the score nor the protocol uses the post hoc write comparison.
   outcome: survived
-  detail: At the declared 64 words per cycle both shapes report 0 stalls. At 4 words per cycle 32x32 reports 0 stalls
-    and 13,917 cycles while 16x64 reports 27,502 stalls and 41,419 cycles. The caption claims no contention or timing
-    consequence, which agrees with the record at the declared bandwidth.
-negative_control: 'Set 16x64 dram_writes to 500,000 in a scratch study_results.json: the plotted point moved to
-  500000 and the chapter assertion of an exact doubling would fail. Changing one value in a scratch COMPUTE_REPORT
-  made replay.py verify exit 1.'
-limits:
-- All values are SCALE-Sim 3.0.0 model outputs on a synthetic three-layer GEMM slice, not silicon or RTL measurements.
-- The July 2026 execution has no per-attempt run log. execution_provenance.json self-reports twelve evaluations
-  and zero failures, and runs.jsonl covers only the 2026-11-02 replays. The simulator is deterministic for these
-  inputs, so repeated simulation could not change a value, but the record cannot show how many model calls were
-  made.
-- The model proposal cannot be authenticated because the prompt hash fails. The caption discloses this. The figure
-  plots simulator returns for retained inputs, and those returns do not depend on the prompt.
-- The retained prompt names 16x64 and 64x16 as the probe shapes and mentions an aggregate-aspect-ratio rule, so
-  the overlap with the heuristic may be anchored by the prompt. The book claims no independence between the proposers.
-- A schema rejection before inference at 18:21:00Z and an amendment stamped 18:21:41Z are retained in provenance.json
-  and the protocol file. The retained protocol file therefore postdates its frozen_at_utc field. No model output
-  was produced by the rejected attempt.
-- 'My scratch replay and sweep are not in runs.jsonl because this audit may write only its record. Scratch directory:
-  /tmp/rt-ch05-yFIdR8.'
-- Modeled DRAM writes include repeated partial-sum writes under weight-stationary folding. Whether a built design
-  would send them off chip is outside this record; the caption and prose call them modeled and disclaim physical
-  traffic.
+negative_control: Changing the first JSON dram_writes value to 180000 moved the baseline marker to that
+  ordinate while the wide marker stayed at 409726.
+limits: Modeled synthetic GEMMs only. Prompt mismatch prevents authentication of exact input. Protocol
+  timing is self-reported. Post hoc selection is disclosed. The protocol omission is consistent with that
+  account but cannot date discovery. No physical traffic or energy inference.
 verdict: PASS
-findings:
-- 'DOWNGRADED, book/contents/chapters/09-patterns/09-patterns.qmd:213: ''The run modeled no DRAM timing'' is imprecise.
-  Ramulator was off, so no DRAM device timing ran, but SCALE-Sim applied the 64 words per cycle interface limit
-  and stall accounting. The stress run shows that model responds to the extra writes. Low.'
-- 'DOWNGRADED, book/contents/chapters/07-feedback/07-feedback.qmd:549: the counter comparison omits retained Stall
-  Cycles of 0 for both shapes, the one retained field that bears on the contention question the paragraph raises.
-  The omission does not overclaim. Low.'
-- data/datasets/provenance.yml:48,282 class simulator output as measured while the study provenance.yml and the
-  claim ledger label it modeled. The validator offers no modeled class and the rule file permits separate vocabularies,
-  so this is noted, not a break. Low.
-- Caption values (13,917, 204,863, 409,726) are typed literals; they match the results file and the caption is hash-bound.
-  Low.

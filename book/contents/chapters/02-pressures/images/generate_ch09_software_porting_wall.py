@@ -97,7 +97,7 @@ def generate_figure(out_dir: Path) -> None:
     )
     tw.set_ylim(0, 5000)
     tw.set_ylabel(
-        "Inline asm statements",
+        "asm volatile occurrences",
         fontsize=FONT_SIZES["label"],
         color=COLORS["constraints_ink"],
         labelpad=4,
@@ -168,7 +168,7 @@ def generate_figure(out_dir: Path) -> None:
             ("moe_loc", "csrc/moe", COLORS["purple"], "..."),
             ("other_csrc_loc", "Other csrc/", COLORS["row"], None),
         ],
-        "(c) vLLM native kernels (csrc/)",
+        "(c) vLLM csrc/ source lines",
     )
     a3.legend(
         loc="upper left",
