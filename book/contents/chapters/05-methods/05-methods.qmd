@@ -178,6 +178,21 @@ Even a well-tracked reference tool path validates predictions only for the speci
 
 The rows of @tbl-tool-path-limits cannot stand in for one another. In particular, confirming a surrogate's instructions-per-cycle (IPC) ranking in gem5 says nothing about whether the winning RTL will close timing at $3.0\ \text{GHz}$. A surrogate's training target, input features, and reference tool together define what its predictions can support.
 
+The first row of @tbl-tool-path-limits can still settle some questions before any simulation runs. A *compulsory-traffic bound* counts the bytes a workload must move across one interface at least once and divides them by that interface's peak bandwidth, which gives a lower bound on the transfer time [@Williams2009Roofline]. Suppose a kernel multiplies two $4{,}096 \times 4{,}096$ matrices of one-byte values, both matrices start in dynamic random-access memory (DRAM), and a result matrix of the same size with one-byte values must end there.
+
+```{python}
+#| echo: false
+# Constructed teaching example of a compulsory-traffic bound.
+_ct_bytes = 3 * 4096 * 4096  # two one-byte inputs read, one one-byte result written
+_ct_bw = 30e9  # assumed DRAM bandwidth, bytes per second
+ct_mb = f"{_ct_bytes / 1e6:.0f}"
+ct_gbs = f"{_ct_bw / 1e9:.0f}"
+ct_ms = f"{int(1e4 * _ct_bytes / _ct_bw) / 10:.1f}"  # rounded down, so it stays a lower bound
+assert 1e3 * _ct_bytes / _ct_bw > 1.0
+```
+
+Suppose also that reads and writes share a peak bandwidth of `{python} ct_gbs`\ GB/s and that the timed interval includes both input reads and the output write. The three matrices hold about `{python} ct_mb`\ MB, so the transfers alone take at least `{python} ct_ms`\ ms. A proposal that promises the result in 1\ ms can be rejected before any simulation runs. Partial sums do not enter the bound. Whether partial sums spill to DRAM depends on the buffer size and the schedule, so that traffic belongs to a particular design and not to the workload.
+
 The table also leaves out the cost of each evaluation. Measurements of simulator throughput, implementation-stage runtimes, and run-to-run dispersion for representative tools appear in @sec-architecture-environments-tool-interfaces. Under a fixed budget, the time per evaluation determines how many candidates a study can run and whether enumeration, Bayesian optimization, or a learned policy is practical (@sec-method-evaluation-costs). Because a finite budget lets a study verify only a fraction of its surrogate predictions directly, the next challenge is keeping those predictions reliable when an optimizer pushes the search toward the edges of the design space.
 
 ## Where Surrogate Models Stop Being Reliable {#sec-support-limits}
@@ -210,38 +225,7 @@ Because average error can hide both failure modes among the highest-ranked desig
 
 To test that screening rule directly, the workflow can run dedicated audit batches from the intended candidate stream through both the surrogate and the reference tool. If the filter is discarding good designs, the team has to widen the survivor set, revise the rule, or pause screening while the cause is investigated. Running those audit batches consumes part of the tool budget the surrogate was meant to save. The audits still matter because an optimizer gradually shifts the candidate distribution away from the initial training set. Under dataset shift such as image corruption, classifiers lose both accuracy and calibration [@OvadiaEtAl2019UncertaintyShift]. We expect a surrogate under search to degrade in a similar way, although that study did not test one.
 
-Before search shifts the candidate distribution, attaching a calibrated uncertainty interval to each point estimate makes the screening decision clearer near a hard constraint. A predictor estimates post-synthesis standard-cell area at $1.42\ \text{mm}^2$ against a cell-area budget of $1.50\ \text{mm}^2$, but an interval that straddles the budget leaves the decision unresolved and calls for reference synthesis. Split-conformal prediction[^fn-split-conformal-c05] constructs such an interval from a frozen predictor's errors on a separate calibration set [@LeiEtAl2018Conformal; @AngelopoulosBates2021Conformal]. The margin $q_{1-\alpha}$ is set just wide enough that a target share $1-\alpha$ of the calibration errors, such as 90%, falls within it, with a slight upward correction for a finite calibration set. To apply that correction, sort the $n$ absolute calibration errors from smallest to largest and take the error of rank $\lceil(n+1)(1-\alpha)\rceil$, counting from one, as the margin. If the rank exceeds $n$, the margin is infinite. The resulting interval is
-
-[^fn-split-conformal-c05]: **Split-conformal prediction**: A separate calibration dataset supplies residuals used to construct prediction intervals. Exchangeability between calibration and test samples supports the stated marginal coverage; the guarantee does not apply automatically to an adaptively selected finalist.
-
-$$
-\hat{C}(x) = [\hat{f}(x) - q_{1-\alpha}, \, \hat{f}(x) + q_{1-\alpha}].
-$$
-
-```{python}
-#| echo: false
-# Constructed teaching example: absolute area errors (mm^2) on 19 calibration designs.
-import math as _m5
-
-_cal = [0.01, 0.01, 0.02, 0.02, 0.03, 0.03, 0.04, 0.04, 0.05, 0.05,
-        0.06, 0.06, 0.07, 0.08, 0.08, 0.09, 0.10, 0.11, 0.14]
-_rank = _m5.ceil(round((len(_cal) + 1) * 0.90, 9))
-_q = sorted(_cal)[_rank - 1]
-_limit, _close, _clear = 1.50, 1.42, 1.35
-assert _close - _q < _limit < _close + _q and _clear + _q < _limit
-cp_n, cp_rank = str(len(_cal)), f"{_rank}th"
-cp_min, cp_max, cp_q = f"{min(_cal):.2f}", f"{max(_cal):.2f}", f"{_q:.2f}"
-cp_lo, cp_hi = f"{_close - _q:.2f}", f"{_close + _q:.2f}"
-cp_clear_hi = f"{_clear + _q:.2f}"
-```
-
-Here $\hat{f}(x)$ is the prediction for candidate $x$. To see the rule at work, take constructed absolute errors ranging from `{python} cp_min` to `{python} cp_max`\ mm² from `{python} cp_n` calibration designs. For a 90% target, the corrected margin is the `{python} cp_rank` smallest error, `{python} cp_q`\ mm². The candidate with a predicted cell area of $1.42\ \text{mm}^2$ then has an interval from `{python} cp_lo` to `{python} cp_hi`\ mm², which straddles the budget, so it goes to reference synthesis. A candidate with a predicted cell area of $1.35\ \text{mm}^2$ has an interval that ends at `{python} cp_clear_hi`\ mm² and passes the screen. The team must check footprint, shape, and placement constraints separately.
-
-*Coverage* is the probability that the interval contains the candidate's reference value. The guarantee requires calibration examples and the next test candidate to behave like interchangeable draws from the same candidate distribution, a condition called *exchangeability*. Random holdout configurations satisfy this condition before an optimizer steers the search toward extreme designs. Under that assumption, coverage is at least $1-\alpha$ across new draws, not separately within every design region or for whichever finalist an optimizer selects. Coverage also puts no limit on interval width, so a wide interval can achieve high coverage while settling few design decisions. The cost model in @sec-method-evaluation-costs uses a different measure, validated coverage: the fraction of comparisons a screen settles within the study's error limits without a reference evaluation.
-
-Neither kind of coverage carries over automatically once search begins. An optimizer that selects designs with extreme predicted scores can break exchangeability even when the workload and process stay fixed. Because the interval width is fixed, it gives no warning if coverage falls. Out-of-distribution tests can flag unfamiliar inputs, yet their silence never certifies coverage.[^fn-ood-c05] The workflow must therefore check intervals against reference observations from the actual candidate stream, including designs the screen would discard, so survivor-only checks do not hide false rejections.
-
-[^fn-ood-c05]: **Out-of-distribution detection**: Statistical tests or model scores flag inputs that differ from a reference distribution. Such detectors can support escalation, but their false alarms and missed shifts need evaluation; a lack of alarms does not establish that conformal coverage assumptions hold.
+A calibrated uncertainty interval around each estimate makes the screening decision clearer near a hard constraint. When the interval straddles the limit, the candidate goes to the reference tool. The intervals need checks of their own, because an optimizer that seeks extreme scores can break the assumption that the calibration examples and the next candidate are interchangeable draws from the same distribution (@sec-calibrated-intervals-screening). The workflow must therefore compare them with reference observations from the actual candidate stream, including designs the screen would discard, so survivor-only checks do not hide false rejections.
 
 When those checks show that screening no longer meets the study's error limits, the workflow should suspend the filter and route affected candidates to the reference tools at a sustainable rate. The discrepant measurements are useful material for a revised predictor, but retraining on them does not make it reliable again; fresh held-out checks must qualify its selection rule and intervals before screening resumes.
 
@@ -429,6 +413,18 @@ A feedback loop can also game a flawed evaluator, as Sakana AI acknowledged afte
 Once the checks themselves are trustworthy, useful candidate throughput depends on how quickly a generator's proposals clear them. When interactive edits dominate turnaround, faster inference can permit more revision cycles. When synthesis takes hours per run, a slower model that emits fewer broken drafts may save more time than faster token generation. The comparison must count construction, failed drafts, tool calls, and repair, since the best final artifact alone hides the work needed to find it.
 
 In a multi-turn loop, a generator uses feedback from failed simulations and tests to guide the next edit. In Chip-Chat, a hardware engineer and ChatGPT-4 worked in this way, iteratively revising Verilog for an 8-bit processor through to tapeout [@BlockloveEtAl2023ChipChat]. Verification can also move inside the construction step itself. A Monte Carlo tree search over AST edits, for example, can run linters and unit assertions on partial syntax trees, pruning port-width or type mismatches before the model expands dependent modules. Deciding which partial tree to expand next turns candidate generation directly into a search problem.
+
+Templates, compilers, and learned generators offer different ways to construct candidates. When they can produce far more candidates than the tools can evaluate in a direct sweep, a search procedure must decide which design to simulate or synthesize next.
+
+## Optimization Algorithms and Heuristics
+
+An optimization algorithm that mismatches the hardware representation or the evaluation budget can stall a study before it finds a single workable design. An evolutionary crossover operator that splices two netlists at random will emit illegal circuits, and a continuous relaxation can lose its predicted gain as soon as fractional parameters are rounded back to discrete registers and gates. Training cost can create a mismatch as well. Reuse can spread the training cost of a reinforcement learning (RL) policy across several blocks. On a one-off block that a simpler search could tune, the policy would have to justify that cost through a better result or savings elsewhere in the study.
+
+### Choosing a Search Procedure {#sec-choosing-search-procedure}
+
+Different algorithms propose moves, incorporate feedback, and record past evaluations in distinct ways, and their relative performance shifts with the parameterization and experimental budget [@HendersonEtAl2018DeepRL; @KrishnanEtAl2023ArchGym]. In spatial accelerator design, stepping across discrete systolic-array dimensions poses a very different search problem from tuning continuous buffer partition ratios or placing macros on a non-convex floorplan. Those structural differences determine which algorithms are worth comparing.
+
+When the space is small and finite, exhaustive enumeration evaluates every point. Once the space is too large to sweep, uniform random search samples candidates independently and provides a transparent baseline. Where engineers already know which changes to try first, a domain heuristic encodes that experience as fixed rules, such as resizing cells along a critical timing path first.
 
 Before building a multi-turn or tree-search loop, an architect should test whether a model's proposals beat a simple heuristic at all. We ran that comparison in a systolic-array study separate from the Lighthouse studies, which remain prospective. The model's task was to choose among legal array shapes, and it constructed no new hardware. The study is small enough to check by hand, and that is its value here. All of its legal shapes could have been simulated in under a minute, so nobody needed a model to find the best one. The study also rests on one recorded model response, and gaps in the record limit what that response can show.
 
@@ -668,18 +664,6 @@ The record cannot establish when the protocol was fixed or exactly what prompt t
 
 The four-run cap was itself a protocol choice. At the average rate of the `{python} sa_evaluations` recorded runs, which took `{python} sa_wall_s`\ s, a sweep of all `{python} sa_legal_shapes` legal shapes would have taken about `{python} sa_sweep_s`\ s. If the only goal were to find the best shape under this score, direct enumeration would have sufficed.
 
-Templates, compilers, and learned generators offer different ways to construct candidates. When they can produce far more candidates than the tools can evaluate in a direct sweep, a search procedure must decide which design to simulate or synthesize next.
-
-## Optimization Algorithms and Heuristics
-
-An optimization algorithm that mismatches the hardware representation or the evaluation budget can stall a study before it finds a single workable design. An evolutionary crossover operator that splices two netlists at random will emit illegal circuits, and a continuous relaxation can lose its predicted gain as soon as fractional parameters are rounded back to discrete registers and gates. Training cost can create a mismatch as well. Reuse can spread the training cost of a reinforcement learning (RL) policy across several blocks. On a one-off block that a simpler search could tune, the policy would have to justify that cost through a better result or savings elsewhere in the study.
-
-### Choosing a Search Procedure {#sec-choosing-search-procedure}
-
-Different algorithms propose moves, incorporate feedback, and record past evaluations in distinct ways, and their relative performance shifts with the parameterization and experimental budget [@HendersonEtAl2018DeepRL; @KrishnanEtAl2023ArchGym]. In spatial accelerator design, stepping across discrete systolic-array dimensions poses a very different search problem from tuning continuous buffer partition ratios or placing macros on a non-convex floorplan. Those structural differences determine which algorithms are worth comparing.
-
-When the space is small and finite, as with the legal array shapes, exhaustive enumeration evaluates every point. Once the space is too large to sweep, uniform random search samples candidates independently and provides a transparent baseline. Where engineers already know which changes to try first, a domain heuristic encodes that experience as fixed rules, such as resizing cells along a critical timing path first.
-
 Local search starts from one existing candidate and improves it by small changes. Simulated annealing does the same but sometimes accepts a worse candidate, often at first and rarely later, which can help the search escape an early poor choice. Evolutionary algorithms keep a population and build new candidates by changing its members or combining two of them. These algorithms can preserve structural legality by construction, repair illegal candidates, or reject them and draw replacements. The team must charge discarded proposals and replacement attempts to the search budget.
 
 When each tool evaluation is too expensive for large populations, Bayesian optimization uses a surrogate's uncertainty to pick individual runs carefully. When a usable continuous relaxation of the hardware is available, differentiable optimization follows its gradients and projects the result back onto the discrete design space. A post-rounding check must then verify that the discretized circuit retains the improvement.
@@ -701,6 +685,12 @@ The original authors disputed the 2023 comparison [@GoldieEtAl2024ThatChipHasSai
 The placement loop in @fig-alphachip-placement relies on a fast standard-cell proxy because training a policy over thousands of episodes carries a heavy upfront compute and license cost. Running a full commercial place-and-route flow inside every episode would multiply tool runtime and license-hours by the episode count, so the RL loop defers real routing and timing closure until the end. Placing dozens of macros before receiving a single terminal reward also complicates credit assignment, as the scalar score rarely reveals which early macro placement triggered a late routing bottleneck. For a learned placement policy to pay off, its final post-route signoff metrics must justify the upfront training runs. Fast proxy rewards and pretraining across chip blocks can help amortize that cost, but transfer still has to be demonstrated on the actual target blocks.
 
 A policy's appetite for training runs shows up directly when algorithms are compared at fixed evaluation budgets. On ArchGym's dynamic random-access memory controller task, RL clearly trails every other algorithm when each is limited to 10,000 simulator samples, yet it has the highest mean reward at 250,000 [@KrishnanEtAl2023ArchGym]. The published results do not single out a best algorithm, however. At the smallest budget, Bayesian optimization and a genetic algorithm cannot be told apart at the resolution of the plot. As the budget grows, the highest mean passes from Bayesian optimization to a random walker and then to RL, which has no plotted result at the two smallest budgets. At every budget, the spread plotted for the leader overlaps that of at least one rival. Across architecture simulators in the same benchmark, diverse search algorithms all reached the target specification once given ample samples and tuned hyperparameters [@KrishnanEtAl2023ArchGym].
+
+A learned policy can also depend heavily on the search wrapped around it, as the game of Go shows. The AlphaGo Zero network was trained only by self-play, without human games (@sec-human-convention-measured-performance). In the AlphaGo team's internal tournament, the complete AlphaGo Zero system rated above every earlier version (@fig-demonstration-ceiling) [@SilverEtAl2017AlphaGoZero]. Those versions differed in other ways as well, including handcrafted input features and *rollouts*, which are fast randomized game completions that estimate board positions, so the ratings do not isolate the effect of human data.
+
+![**AlphaGo Zero, trained without human data, rated highest in an internal tournament.** Elo ratings of five AlphaGo versions from the authors' internal tournament at 5\ s per move, on hardware that differed by version [@SilverEtAl2017AlphaGoZero]. Hatched bars denote versions initialized from human data. AlphaGo Zero rates 5,185 with search, while its raw network without search rates 3,055. Every hatched version also used handcrafted features and rollouts, and AlphaGo Fan and AlphaGo Lee also differ in network design, so the bars do not isolate the effect of human data. The authors ground the scale with human matches, without which the ratings are "unrealistically high due to self-play bias."](images/fig-demonstration-ceiling){#fig-demonstration-ceiling width="95%" fig-alt="Horizontal bar chart of Elo ratings for five AlphaGo versions. AlphaGo Zero rates highest at 5,185, followed by AlphaGo Master at 4,858, AlphaGo Lee at 3,739, AlphaGo Fan at 3,144, and the AlphaGo Zero network without search at 3,055. Hatched bars mark the three versions that started from human data."}
+
+The ratings are more informative about search, which explores possible continuations before each move is chosen. Without it, the AlphaGo Zero network picks a move directly from the current position and rates below all three versions that started from human data, so its lead depends on search. A hardware study that credits a learned policy should therefore test the policy with and without its search procedure at a matched budget.
 
 ### Objectives, Baselines, and Stopping Rules {#sec-objectives-baselines-stopping-rules}
 

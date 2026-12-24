@@ -29,9 +29,10 @@ where this file and its scripts say "audit", they mean that model relabeling.
   minority: 12.6% by rule and 8.0% adjusted (6.0 to 10.5%). That sum does not depend on how
   classes are merged. Any one-label change keeps the adjusted sum between 7.2 and 9.1%. The
   rule sum does depend on class order: 6.8 to 24.6% over 2,000 random orders (section 3).
-- Errata in which an arithmetic, floating-point, or vector unit computes or
-  schedules incorrectly are rare: 4 of 231 audited, about 2.2% of the population
-  (0.6 to 4.4%).
+- Errata about how the processor executes arithmetic, floating-point, or vector
+  instructions are rare: 4 of 231 audited, about 2.2% of the population
+  (0.6 to 4.4%). Two of the four (CLX66 and SKX103) report unpredictable behavior
+  without identifying a mechanism, so they do not show that a unit computed wrongly.
 - 1,541 of 1,768 errata (87%) carry no planned fix. When dispositions differ
   across steppings, the extraction retains the least resolved disposition. This
   counts documented entries, not affected shipped processors. Workaround subgroup

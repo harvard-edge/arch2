@@ -175,15 +175,9 @@ When generative models propose both the candidate RTL and the formal assertions,
 
 A different discrepancy arises when feasible candidates pass their blocking checks but have overlapping estimates for tail latency and subsystem power. The architect first asks whether workload sampling, model error, or an untested operating corner could change which design wins. The team then runs the least costly check that can resolve that uncertainty well enough to distinguish the candidates. Depending on the bottleneck, that check might be matched gem5 trace runs for workload timing, thermal simulations for heat buildup, OpenSTA runs for path slack, or post-layout power-grid analyses for voltage droop. If the available checks cannot resolve the overlap within budget, the architect keeps the recommendation narrow and favors choices that remain reversible. Once these discrepancies and uncertainties are resolved or explicitly bounded, the architect has a qualified hardware recommendation. The organization must still decide what that evidence authorizes.
 
-## Separating Evidence from Commitments {#sec-linking-results-claims-commitments}
-
-When the combined hardware record reaches a review, two distinct questions require independent judgments (@sec-efficiency-claims-need-rejectable-loops). A search may take less time to find a new NPU mapping, yet the subsystem may still exceed its thermal limit with that mapping. Even if the team establishes that the workflow improved the search, the thermal failure still blocks the candidate, as could a lack of organizational capacity or an unacceptable business risk. Conversely, an organization may commit to a sound hardware architecture backed by thorough physical signoff while the advantage of the workflow that produced it remains uncertain.
-
-The first question is whether the complete design approach adds methodological value by improving the architecture result, lowering the total cost of a comparable result, or both. That program claim carries an evidence status such as *supported* or *unresolved* (@sec-negative-claims-scope-limits). A better Pareto frontier is one example of an improved architecture result.
-
-The second question is whether the organization should commit to the design. The architect's recommendation compares the preferred candidate with evaluated alternatives, explains the cross-layer trade-offs, and documents boundary conditions, signoff checks, and remaining uncertainties. Domain specialists remain responsible for the validity and scope of their signoffs on timing closure, power integrity, physical implementation, and reliability. @tbl-lighthouse-action-rights distinguishes their responsibilities from those of the architect and the commitment authority. An evidence status is never a product decision, so every recommendation must name who is authorized to approve the next transition and must present the specific hardware evidence that transition requires.
-
 ## Governing Tapeout Commitments {#sec-governing-tapeout-commitments}
+
+A supported result does not settle whether the organization should commit to a design, because the value of the workflow and the readiness of the hardware are separate questions (@sec-efficiency-claims-need-rejectable-loops). A search may take less time to find a new NPU mapping, yet the subsystem may still exceed its thermal limit with that mapping. Even if the team establishes that the workflow improved the search, the thermal failure still blocks the candidate, as could a lack of organizational capacity or an unacceptable business risk. Conversely, an organization may commit to a sound hardware architecture backed by thorough physical signoff while the advantage of the workflow that produced it remains uncertain. A claim about the workflow carries an evidence status such as *supported* or *unresolved* (@sec-negative-claims-scope-limits), and that status is never a product decision. Every recommendation must therefore name who is authorized to approve the next transition and present the specific hardware evidence that transition requires. It compares the preferred candidate with the evaluated alternatives, explains the cross-layer trade-offs, and documents the boundary conditions, signoff checks, and remaining uncertainties.
 
 What a commitment requires depends on how much of the design the next transition locks in. As the design moves from high-level exploration toward physical silicon, it freezes in stages. The first to freeze are the ISA and interface contracts that compilers and neighboring blocks build against, followed by the RTL, then the netlist and floorplan, and finally the mask data released at tapeout. The order is not strict, because a die edge or a large macro's location can become expensive to move well before the RTL is final. Before an interface freezes, changing an ISA extension or a buffer layout means editing software models or RTL. After it freezes, the same change reopens every block and tool path built on that interface, and late fixes shrink to small engineering change orders whose affected checks must all be rerun. After tapeout, a revision needs at least some new masks and takes a few months [@Patel2022MaskSetCosts]. Each stage narrows what an automated loop may still change, so the supporting evidence must address the consequences that the next stage will make hardest to reverse.
 
@@ -196,6 +190,14 @@ What a commitment requires depends on how much of the design the next transition
 :::
 
 Each transition commits product scope and capital. An automated loop may be allowed to rewrite interfaces, pipelines, compiler passes, and RTL across modules without gaining authority to make that commitment, approve timing waivers, relax signoff constraints, or declare its own output tapeout-ready. A proposed change to an interface contract, a release constraint, or a waiver enters the integration version only after specialists review it, the architect recommends it, and the named commitment authority authorizes it. These decisions give a running loop its stopping points. The loop also pauses when it produces such changes faster than the responsible reviewers can inspect them.
+
+::: {.callout-law title="Normalization of Deviance in Verification Waivers"}
+**The classical principle:** Technical deviations can come to be accepted as normal when repeated exposure produces no immediate failure, so that the absence of failure stands in for a justification [@Vaughan1996Challenger].
+
+**What goes wrong:** By analogy, an automated loop that cannot close a formal proof or a clock-domain crossing check leaves warnings behind, and schedule pressure invites waiving them. Because a waived path may never fail at nominal voltage and temperature, each accepted waiver can make the next one easier, and an unverified race condition can then appear in silicon at an operating extreme.
+
+**What to do instead:** Give the automated loop read-only access to its constraint files, and route each proposed waiver to Commit with a written technical rationale, a named owner, and a condition for reopening it. The candidate advances only after the waiver is approved and the study plan is changed in writing (@sec-law-normalization-deviance in @sec-appendix-b-laws-paradoxes).
+:::
 
 Separating execution from commitment requires a clear record of who decides what. Commitment records specify which design advances, which alternatives were rejected, which conditions the evidence covered, what uncertainty remains, and what triggers would reopen the choice. The teams that do the design work, establish what its results support, and decide whether to commit may overlap, but completing one step never authorizes the next (@tbl-lighthouse-action-rights).
 
@@ -317,6 +319,10 @@ _sh = _audit["shares"]
 _mem = _sh["Memory controller, coherence fabric, and I/O"]
 mem_adj, mem_ci = _pct(_mem["adjusted_share"]), _ci(_mem["adjusted_ci95"])
 arith_n = _words[_audit["arithmetic_datapath_audited"]]
+with (_errata_dir / "audit_sample.csv").open(encoding="utf-8") as _fh:
+    _arith_rows = [r for r in csv.DictReader(_fh) if "yes" in r.values()]
+assert len(_arith_rows) == _audit["arithmetic_datapath_audited"]
+arith_vague_n = _words[sum("Unpredictable Behavior" in str(r.values()) for r in _arith_rows)]
 no_fix_pct = _pct(_audit["status_counts"]["No Fix"] / len(_errata))
 
 # Composition of the class that joins I/O with memory controllers and coherence, by rule label.
@@ -379,7 +385,7 @@ To see which parts of a processor published defects fall in, we collected `{pyth
 
 [^fn-errata-audit-c11]: **Errata classification caveats**: The study's written rule reports a class alone only if at least 70% of its sampled rule labels hold under the model's relabeling and the lower end of the interval around that percentage, computed by Wilson's method for small samples, reaches 50%. The merge rule and the class consolidations entered version control together, and earlier extracted workaround fields were withdrawn after parsing errors.
 
-Two observations remain, each subject to those limits. Arithmetic datapath defects are uncommon in the relabeled sample. Only `{python} arith_n` of `{python} audited_n` entries describe a floating-point, integer, or vector unit that computes or schedules incorrectly. The memory system accounts for a minority as well. Memory controllers, coherence fabrics, and caches together make up `{python} memsys_rule_pct`% of the corpus by rule and an estimated `{python} memsys_adj_pct`% after relabeling (95% interval `{python} memsys_adj_ci`%), and the sum stays at roughly a quarter or less across every reading tested.[^fn-errata-memsum-c11] Whether a quarter is many or few cannot be said, because the documents do not reveal how much of each processor is memory logic.
+Two observations remain, each subject to those limits. Defects tied to arithmetic instructions are uncommon in the relabeled sample. Only `{python} arith_n` of `{python} audited_n` entries concern how the processor executes floating-point, integer, or vector instructions, and `{python} arith_vague_n` of those report unpredictable behavior without saying what goes wrong. The memory system accounts for a minority as well. Memory controllers, coherence fabrics, and caches together make up `{python} memsys_rule_pct`% of the corpus by rule and an estimated `{python} memsys_adj_pct`% after relabeling (95% interval `{python} memsys_adj_ci`%), and the sum stays at roughly a quarter or less across every reading tested.[^fn-errata-memsum-c11] Whether a quarter is many or few cannot be said, because the documents do not reveal how much of each processor is memory logic.
 
 [^fn-errata-memsum-c11]: **Memory-system sum sensitivity**: Chosen descriptively after inspecting rule counts, this three-part sum fails the standalone reporting threshold (`{python} memsys_agree` of `{python} memsys_audited` sampled rule labels hold, or `{python} memsys_precision`%, lower Wilson bound `{python} memsys_wilson`%), so the adjusted estimate carries the result. Single-label changes in the sample keep the adjusted share between `{python} memsys_one_low`% and `{python} memsys_one_high`%, while under title-only class reorderings the rule share spans `{python} order_mem_low`% to `{python} order_mem_high`%.
 
@@ -397,13 +403,7 @@ Because these customer-facing documents lack denominators for subsystem size, an
 
 These errata do not compare generated RTL with human-written RTL. They do identify control and integration behaviors that need attention, such as interrupt ordering after a sleep-state exit. An AI-native design system that generates such logic must address those behaviors, and the architect must answer for them at commitment review. The complete workflow comparison in @sec-evaluating-agentic-architect must therefore count the effort of checking those behaviors, while the responsible authority separately weighs physical readiness, remaining expenditure, shipment volume, and residual risk for the product decision (@sec-design-cost-pressure).
 
-::: {.callout-lighthouse title="The Lighthouse commitment remains open"}
-**Context.** Freezing a level-2 cache capacity or selecting an accelerator organization for the Lighthouse mobile XR subsystem would constrain later software, memory, and physical implementation choices.
-
-**Application.** Before such a freeze, the architect must establish that the selected organization meets its workload requirements within the subsystem's memory, power, and physical constraints. The required physical signoff, power modeling, and system-level checks remain missing.
-
-**Outcome.** The supported recommendation is to obtain the missing system evidence before advancing toward freeze or tapeout. The person responsible for the product would still need to assess the resulting recommendation across all eight requirement domains (@sec-intent-vs-spec) and record a decision.
-:::
+For the Lighthouse subsystem, the required physical signoff, power modeling, and system-level checks are still missing. Freezing a level-2 cache capacity or selecting an accelerator organization would constrain later software, memory, and physical implementation choices. Before such a freeze, the architect must establish that the selected organization meets its workload requirements within the subsystem's memory, power, and physical constraints. The recommendation supported today is to obtain that evidence before advancing toward freeze or tapeout. Once the evidence exists, the person responsible for the product would still need to assess the resulting recommendation across all eight requirement domains (@sec-intent-vs-spec) and record a decision.
 
 To gather that system evidence, the team follows the verification planning in @sec-mapping-requirements-toolchains and links each required property to qualified evidence from a specialist. Depending on the transition, specialists check that the implementation corresponds to the design; analyze physical timing, power, and package behavior; and assess readiness for manufacturing test. Until the team has that evidence, the design cannot advance.
 
@@ -429,7 +429,7 @@ Consider a late engineering change order that adds a few gates and moves neighbo
 
 Even with the integration snapshot fixed, the recommendation must state which sources of search and implementation variability were tested, under what conditions, and whether timing closure was checked across tool seeds to assess the robustness of the implementation process. Timing signoff for release applies to the selected implementation under its required operating conditions (@sec-incremental-churn-dispersion; @sec-system-apparatus-variance; @sec-evidence-specific-to-claim-and-scope).
 
-### Deployment, Handoff, and Reopening
+### Deployment, Handoff, and Reopening {#sec-deployment-handoff-reopening}
 
 ```{python}
 #| echo: false
@@ -490,7 +490,31 @@ This selection is illustrative, not a random or exhaustive sample, and an AMD gu
 
 ![**Selected vendor revision histories keep adding erratum identifiers after initial release.** The bars count, by year, the erratum identifiers explicitly listed as added after initial release in `{python} eh19_fams` selected CPU documents, which hold `{python} eh19_rev_rows` revision rows [@Intel2022XeonE5v4SpecUpdate; @Intel2026XeonScalableGen3SpecUpdate; @AMD2023Family17h00hRevisionGuide; @AMD2025Family1Ah00hRevisionGuide]: (a) Broadwell-EP (`{python} eh19_bdw_n` added), (b) Ice Lake-SP (`{python} eh19_icx_n` added, `{python} eh19_icx_2026` in 2026), (c) AMD Family 17h `00h–0Fh` (`{python} eh19_nap_n` added), and (d) AMD Family 1Ah `00h–0Fh` (`{python} eh19_tur_n` added). Shaded bands lie outside listed history years.](images/fig-ch11-errata-revision-history){#fig-ch11-errata-revision-history width="100%" fig-alt="Four-panel vertical bar chart of post-initial erratum identifiers explicitly listed as added by document revision year from 2015 to 2026 for Intel Broadwell-EP (46 added), Intel Ice Lake-SP (104 added, including 8 in 2026), AMD Family 17h 00h–0Fh, associated with Naples (30 added), and AMD Family 1Ah 00h–0Fh, associated with Turin (21 added). Shaded bands indicate years outside each document's revision history."}
 
-The Ice Lake-SP guide in panel (b) shows how long that tail can run. Over a field life that long, diagnostic access must survive changes in personnel and suppliers as well as software versions. Black-box IP and proprietary tools can limit what an operating team can inspect, so the handoff must identify the specialist or supplier who can investigate a failure behind that boundary. Retaining files without the tools, permissions, or expertise needed to use them leaves responsibility unsupported.
+Disclosed defects also leave a lasting mark in software. Once a workaround for a post-silicon erratum ships in operating-system code, we expect distribution kernels to keep supporting deployed machines even as newer processor revisions arrive. Linux kernel configuration files show how such workarounds accumulate (@fig-ch09-linux-arm64-errata-workarounds).
+
+```{python}
+#| echo: false
+import json as _json9k
+from pathlib import Path as _Path9k
+import _python.plots as _ap9k
+
+_root9k = _Path9k(_ap9k.__file__).resolve().parents[2]
+_lk14 = _json9k.loads((_root9k / "data" / "studies" / "14-linux-errata-workarounds" / "summary.json").read_text(encoding="utf-8"))
+lk14_snaps = _lk14["release_snapshots"]
+lk14_first_tag = _lk14["first"]["tag"]
+lk14_first_yr = _lk14["first"]["date"][:4]
+lk14_first_n = _lk14["first"]["options"]
+lk14_last_tag = _lk14["last"]["tag"]
+lk14_last_yr = _lk14["last"]["date"][:4]
+lk14_last_n = _lk14["last"]["options"]
+lk14_added_n = _lk14["last"]["other_options"]
+```
+
+![**Selectable `arm64` erratum workaround options accumulate across Linux kernel releases without retiring the initial set.** The bars count the Boolean `*ERRATUM*` options that an engineer can select in `arch/arm64/Kconfig` when configuring a kernel, across `{python} lk14_snaps` pinned Linux kernel releases from `{python} lk14_first_tag` (`{python} lk14_first_yr`) to `{python} lk14_last_tag` (`{python} lk14_last_yr`) [@LinuxKernel2024Arm64Kconfig]. All `{python} lk14_first_n` options present in `{python} lk14_first_tag` remain in every subsequent sampled release while `{python} lk14_added_n` later options accumulate above them, reaching `{python} lk14_last_n` options in `{python} lk14_last_tag`.](images/fig-ch09-linux-arm64-errata-workarounds){#fig-ch09-linux-arm64-errata-workarounds width="80%" fig-alt="Stacked bar chart of selectable Boolean ERRATUM configuration options in Linux arch/arm64/Kconfig across ten kernel releases from v4.4 in 2016 to v6.12 in 2024. The lower band of 10 options present in v4.4 persists unchanged across all ten releases, while later-added options grow the total from 10 to 52."}
+
+The counts in @fig-ch09-linux-arm64-errata-workarounds cover the `arm64` workarounds that an engineer can configure. They do not show which options a given kernel was built with or which processors trigger them, and they say nothing about runtime overhead or defect rates. They do show that a hardware workaround can stay in the software for years, because every option in the initial release remained in every later release sampled. The team that maintains a deployed processor therefore inherits its workarounds along with its silicon.
+
+The Ice Lake-SP guide in panel (b) of @fig-ch11-errata-revision-history shows how long new disclosures can continue. Over a field life that long, diagnostic access must survive changes in personnel and suppliers as well as software versions. Black-box IP and proprietary tools can limit what an operating team can inspect, so the handoff must identify the specialist or supplier who can investigate a failure behind that boundary. Retaining files without the tools, permissions, or expertise needed to use them leaves responsibility unsupported.
 
 When architectural ownership passes from the design team to post-silicon bring-up or operations, the handoff must include the technical basis of the recommendation:
 
@@ -565,13 +589,7 @@ While the program-level outcome remains open, the two studies already carry less
 7. Keep each conclusion attached to the conditions that produced it, and check which of those conditions a new target changes (@sec-loop-patterns-across-stack).
 8. Keep separate the rights to execute work, to establish what it supports, and to commit to it. A fallback counts only after verification, and commitment belongs to a named authority.
 
-These principles hold whether later evidence supports or rejects an AI-native advantage.
-
-::: {.callout-design-principle title="Delegate execution, retain accountability"}
-**The principle:** Automated design systems may generate, explore, optimize, and synthesize designs across the stack. The architect remains responsible for framing the problem and selecting abstractions, and then for interpreting the results, resolving cross-layer trade-offs, and supporting the technical recommendation. A named commitment authority remains accountable for deciding whether the organization makes an irreversible capital commitment.
-
-**The application:** Tie each recommendation to the implementation and conditions its evidence covers, and state what would require reconsidering it. Before an irreversible commitment, identify the commitment authority, declare the residual risks, and verify any containment paths on which the recommendation relies.
-:::
+These principles hold whether later evidence supports or rejects an AI-native advantage. In each new study, the architect ties the recommendation to the implementation and conditions its evidence covers and states what would require reconsidering it. Before an irreversible commitment, the team identifies the commitment authority, declares the residual risks, and verifies any containment paths on which the recommendation relies.
 
 ## Open Questions
 

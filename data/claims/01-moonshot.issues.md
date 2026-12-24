@@ -28,3 +28,11 @@ The findings above are kept as written. Three statements in them were later over
 - **CLM-01-017, split.** Attribution to OpenAI is restored; the physical-design claim and the schedule are CLM-01-021 and CLM-01-022. The new sentences report the favorable vendor results together with their limits.
 - **CLM-01-020, corrected.** The range is 0.051 to 0.402. The earlier 0.058 minimum misread Table IX; the "30 placements" detail was dropped because the reread did not confirm it.
 - **New claims.** CLM-01-021 to CLM-01-024.
+
+## Passages moved between chapters, 2026-12-24
+
+- **CLM-01-005, retired.** Its sentence moved to `05-methods`, where the claim is now CLM-05-058. IDs are not reused.
+- **CLM-01-006, retired.** Its sentence moved to `05-methods`, where the claim is now CLM-05-059. IDs are not reused.
+- **CLM-01-007, retired.** Its sentence moved to `05-methods`, where the claim is now CLM-05-060. IDs are not reused.
+- **CLM-01-008, retired.** Its sentence moved to `05-methods`, where the claim is now CLM-05-061. IDs are not reused.
+- **CLM-01-026, retired.** Its sentence moved to `05-methods`, where the claim is now CLM-05-062. IDs are not reused.

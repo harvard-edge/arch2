@@ -41,3 +41,15 @@ The IDs are not reused.
 
 - **CLM-09-071, retired.** The incremental-timing sentence moved to the matching open question in Chapter 6 and is now CLM-06-050.
 - **CLM-09-004, retired.** The throughput range repeated Chapter 2, which keeps the study.
+
+## Passages moved between chapters, 2026-12-24
+
+- **CLM-09-030, retired.** Its sentence moved to `11-ownership`, where the claim is now CLM-11-062. IDs are not reused.
+- **CLM-09-031, retired.** Its sentence moved to `11-ownership`, where the claim is now CLM-11-063. IDs are not reused.
+- **CLM-09-045, retired.** Its sentence moved to `07-feedback`, where the claim is now CLM-07-064. IDs are not reused.
+- **CLM-09-055, retired.** Its sentence moved to `07-feedback`, where the claim is now CLM-07-065. IDs are not reused.
+- **CLM-09-056, retired.** Its sentence moved to `07-feedback`, where the claim is now CLM-07-066. IDs are not reused.
+- **CLM-09-057, retired.** Its sentence moved to `07-feedback`, where the claim is now CLM-07-067. IDs are not reused.
+- **CLM-09-060, retired.** Its sentence moved to `07-feedback`, where the claim is now CLM-07-068. IDs are not reused.
+- **CLM-09-066, retired.** Its sentence moved to `07-feedback`, where the claim is now CLM-07-069. IDs are not reused.
+- **CLM-09-058, retired.** Its sentence moved to `07-feedback`, where the claim is now CLM-07-071. IDs are not reused.

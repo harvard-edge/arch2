@@ -37,3 +37,7 @@ The IDs are not reused.
 
 - **CLM-03-025, retired.** The credit-assignment footnote was deleted; the chapter never used the term again.
 - **CLM-03-024, retired.** The wire-scaling history moved to Chapter 2 and is now CLM-02-151.
+
+## Passages moved between chapters, 2026-12-24
+
+- **CLM-03-026, retired.** Its sentence moved to `11-ownership`, where the claim is now CLM-11-061. IDs are not reused.

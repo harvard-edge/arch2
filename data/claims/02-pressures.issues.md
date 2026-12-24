@@ -25,7 +25,7 @@ The chapter was not edited. Each item names the claim and what was checked.
 - **Horowitz.** Figure 1.1.9 prints 1.3-2.6 nJ for DRAM, matching the chapter. The same paper's prose says "1 to 2nJ". No change is needed; a reviewer may ask.
 - **Study 12.** `data/studies/12-mlperf-latency-contract/provenance.yml` records that `raw/summary_results.json` is absent, so pair selection is not rechecked on rerun. The numbers recompute from the retained logs.
 - **Hameed DOI.** `references.bib` gives 10.1145/1815961.1815968. The CSV headers give 10.1145/1815961.1816001. I did not resolve which is right.
-- **Wilson 2007-2020 labels.** I read the post text, not the chart image. The printed labels rest on the dataset and on `data/audits/fig-verification-demand-scissors.yml`.
+- **Wilson 2007-2020 labels.** I read the post text, not the chart image. The printed labels rest on the dataset and on `data/audits/fig-verification-demand-scissors.retired-2026-12-24.yml`.
 - **Unaudited figures.** These have no record in `data/audits/`: fig-accelerator-landscape, fig-ch02-accelerator-scaling-frontier, fig-ch09-mlperf-latency-contract, fig-ch09-money-plot-software-porting-wall, fig-data-movement-energy-scale, fig-design-cost-by-node, fig-training-compute-growth.
 
 ## Later resolution, 2026-11-02
@@ -58,3 +58,20 @@ The chapter was not edited. Each item names the claim and what was checked.
 - **Restamped without value change.** CLM-02-044 to 046 and 092 to 095 changed only because `measure_software_porting_wall.py` changed (paths, commit column, step-file output, a read error now stops the run). Their values follow from the unchanged CSVs. The harness was not rerun here.
 - **CLM-02-136.** The 3,352 GB/s row is marked Not Finalized in the H100 whitepaper. The product 2 x 2619 MHz x 5120 bits / 8 gives 3,352.3, which is the CSV header's own cross-check, not a second source.
 - **Format.** The ledger file was re-serialized with PyYAML, so the diff touches unchanged entries in layout only.
+
+## Passages moved between chapters, 2026-12-24
+
+- **CLM-02-124, retired.** Its sentence moved to `10-evaluation`, where the claim is now CLM-10-067. IDs are not reused.
+- **CLM-02-127, retired.** Its sentence moved to `10-evaluation`, where the claim is now CLM-10-068. IDs are not reused.
+- **CLM-02-128, retired.** Its sentence moved to `10-evaluation`, where the claim is now CLM-10-069. IDs are not reused.
+- **CLM-02-129, retired.** Its sentence moved to `10-evaluation`, where the claim is now CLM-10-070. IDs are not reused.
+- **CLM-02-130, retired.** Its sentence moved to `10-evaluation`, where the claim is now CLM-10-071. IDs are not reused.
+- **CLM-02-097, retired.** Its sentence moved to `10-evaluation`, where the claim is now CLM-10-072. IDs are not reused.
+- **CLM-02-098, retired.** Its sentence moved to `10-evaluation`, where the claim is now CLM-10-073. IDs are not reused.
+- **CLM-02-055, retired.** Its sentence moved to `10-evaluation`, where the claim is now CLM-10-079. IDs are not reused.
+- **CLM-02-096, retired.** Its sentence moved to `10-evaluation`, where the claim is now CLM-10-080. IDs are not reused.
+- **CLM-02-120, retired.** Its sentence moved to `10-evaluation`, where the claim is now CLM-10-081. IDs are not reused.
+- **CLM-02-121, retired.** Its sentence moved to `10-evaluation`, where the claim is now CLM-10-082. IDs are not reused.
+- **CLM-02-122, retired.** Its sentence moved to `10-evaluation`, where the claim is now CLM-10-083. IDs are not reused.
+- **CLM-02-123, retired.** Its sentence moved to `10-evaluation`, where the claim is now CLM-10-084. IDs are not reused.
+- **CLM-02-125, retired.** Its sentence moved to `10-evaluation`, where the claim is now CLM-10-085. IDs are not reused.

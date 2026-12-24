@@ -63,7 +63,6 @@ Executable Quarto figures in the chapter:
 - `fig-training-compute-growth`: growth in the displayed notable-model
   reported and estimated training-compute records; every fitted point is visible.
 - `fig-data-movement-energy-scale`: Matplotlib data-movement energy scale plot.
-- `fig-verification-demand-scissors`: verification and design staffing demand.
 - `fig-design-cost-by-node`: leading-node design-cost estimates, labeled by the
   report that cites them; five of the fifteen published points are plotted.
 

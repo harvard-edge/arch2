@@ -569,6 +569,120 @@ A single paired comparison is still not enough when an optimizer selects the top
 **What to do instead:** Confirm the selected design on fresh seeds where randomness matters and on held-out workload phases. Challenge suspected model omissions with a check that can observe them, because reseeding the same simulator cannot expose a deterministic blind spot (@sec-law-winners-curse in @sec-appendix-b-laws-paradoxes).
 :::
 
+```{python}
+#| echo: false
+# Speedups for the matched H100 MLPerf Training pairs and their run-to-run spread. Values come from
+#   book/contents/chapters/09-patterns/data/fig-ch09-mlperf-software-dividend.csv and
+#   mlperf-h100-spread.csv, mlperf-h100-pairs.csv, and mlperf-h100-hosts.csv, written by analyze_mlperf_h100_runs.py.
+import csv as _csv9d
+from pathlib import Path as _Path9d
+import _python.plots as _ap9d
+
+_dir9d = _Path9d(_ap9d.__file__).resolve().parents[2] / "book" / "contents" / "chapters" / "09-patterns" / "data"
+def _rows9d(name):
+    with open(_dir9d / name, encoding="utf-8") as _fh:
+        return list(_csv9d.DictReader(line for line in _fh if not line.startswith("#")))
+_fig9d = {r["workload"]: r for r in _rows9d("fig-ch09-mlperf-software-dividend.csv")}
+_spread9d = {r["workload"]: r for r in _rows9d("mlperf-h100-spread.csv")}
+_pairs9d = {(r["left"], r["right"]): r for r in _rows9d("mlperf-h100-pairs.csv")}
+_sep9d = {k: r["separated"] == "yes" for k, r in _pairs9d.items()}
+_hosts9d = _rows9d("mlperf-h100-hosts.csv")
+def _range9d(work):
+    _vals = [float(r["published_ratio"]) for r in _hosts9d if r["workload"] == work]
+    assert len(_vals) == 7
+    return f"{min(_vals):.2f}", f"{max(_vals):.2f}"
+def _apart9d(a, b):
+    return _sep9d.get((a, b), _sep9d.get((b, a)))
+_speed9d = {k: float(r["ratio"]) for k, r in _fig9d.items()}
+_unet9d = _spread9d["3D U-Net"]
+_resnet9d = "ResNet-50 v1.5"
+assert len(_speed9d) == 6 and max(_speed9d, key=_speed9d.get) == "BERT" and min(_speed9d, key=_speed9d.get) == "RetinaNet"
+# One standard: a pair with any draw lacking a valid comparison depends on how aborted runs are handled, and no lead is claimed for it.
+_aborted9d = ("BERT", _resnet9d, "Mask R-CNN")
+for _key9d, _row9d in _pairs9d.items():
+    assert (_row9d["depends_on_aborted_runs"] == "yes") == any(w in _key9d for w in _aborted9d) == (int(_row9d["no_comparison_draws"]) > 0)
+# What the prose reports as the published times and the valid runs, in the published order of these four workloads.
+_order9d = ("BERT", _resnet9d, "Mask R-CNN", "RetinaNet")
+assert sorted(_order9d, key=_speed9d.get, reverse=True) == list(_order9d)
+for _i9d, _left9d in enumerate(_order9d):
+    for _right9d in _order9d[_i9d + 1:]:
+        assert _pairs9d[(_left9d, _right9d)]["valid_separated"] == "yes" and float(_pairs9d[(_left9d, _right9d)]["valid_diff_low"]) > 0
+# Valid draws that reverse the published order, pair by pair. The prose names the one pair that has any.
+_reversed9d = {k: int(r["valid_reverse_or_tie_draws"]) for k, r in _pairs9d.items() if set(k) <= set(_order9d)}
+assert len(_reversed9d) == 6 and [k for k, n in _reversed9d.items() if n] == [("BERT", _resnet9d)]
+sd_order_reversed = str(_reversed9d[("BERT", _resnet9d)])
+sd_order_valid = f"{int(_spread9d['BERT']['draws']) - int(_pairs9d[('BERT', _resnet9d)]['no_comparison_draws']):,}"
+def _valid9d(a, b):
+    return _pairs9d.get((a, b), _pairs9d.get((b, a)))["valid_separated"] == "yes"
+assert all(_spread9d[w]["sets_overlap"] == "no" for w in _order9d)
+# The prose says every converged v3.0 run beat every converged v2.1 run on these four, and all six published ratios exceed one.
+assert all(float(_spread9d[w]["to_max_min"]) < float(_spread9d[w]["from_min_min"]) for w in _order9d)
+assert min(float(r["published_ratio"]) for r in _spread9d.values()) > 1
+assert all(_spread9d[w]["sets_overlap"] == "yes" for w in ("RNN-T", "3D U-Net"))
+assert not any(_valid9d("RNN-T", w) for w in ("BERT", _resnet9d, "Mask R-CNN"))
+assert not any(_apart9d("3D U-Net", w) for w in _speed9d if w != "3D U-Net")
+assert not any(_valid9d("3D U-Net", w) for w in _speed9d if w != "3D U-Net")
+# The one separated pair free of aborted runs, which the prose names and does not claim.
+assert [k for k, r in _pairs9d.items() if r["depends_on_aborted_runs"] == "no" and r["separated"] == "yes"] == [("RNN-T", "RetinaNet")]
+assert float(_unet9d["ratio_low"]) < 1 < float(_unet9d["ratio_high"])
+assert float(_unet9d["valid_ratio_low"]) < 1 < float(_unet9d["valid_ratio_high"])
+assert _unet9d["from_nonconverged"] == _unet9d["to_nonconverged"] == "0"
+assert _unet9d["to_overlap_blocks"] == "1" and _unet9d["from_overlap_blocks"] == "10"
+assert float(_unet9d["from_block_tpu_ratio_min"]) < 1 < float(_unet9d["from_block_tpu_ratio_max"])
+assert _unet9d["sets_overlap_time_per_unit"] == "yes"
+assert float(_unet9d["units_low"]) < 1 < float(_unet9d["units_high"])
+assert all(28 < float(_unet9d[k]) < 37 for k in ("from_cv_pct", "to_cv_pct"))
+assert all(float(_unet9d[k]) < 3 for k in ("from_time_per_unit_cv_pct", "to_time_per_unit_cv_pct"))
+def _pub9d(work):
+    return float(_fig9d[work]["from_time_min"]) / float(_fig9d[work]["to_time_min"])
+import json as _json9d
+sd_resnet_scale = f"{100 * (_json9d.loads((_dir9d / 'mlperf-h100-sources' / 'v2.1-resnet-scaling.json').read_text(encoding='utf-8'))['scaling_factor'] - 1):.1f}"
+sd_bert = f"{_pub9d('BERT'):.2f}"
+sd_retina = f"{_pub9d('RetinaNet'):.2f}"
+sd_retina_pct = f"{(_speed9d['RetinaNet'] - 1) * 100:.1f}"
+sd_unet = f"{float(_unet9d['ratio']):.2f}"
+sd_unet_lo = f"{float(_unet9d['ratio_low']):.2f}"
+sd_unet_hi = f"{float(_unet9d['ratio_high']):.2f}"
+sd_unet_tpe = f"{float(_unet9d['time_per_unit_ratio']):.2f}"
+sd_unet_in = _unet9d["from_in_to_range"]
+assert _spread9d["BERT"]["from_nonconverged"] == _spread9d[_resnet9d]["to_nonconverged"] == _spread9d["Mask R-CNN"]["to_nonconverged"] == "1"
+# Draws with no valid comparison, as plain counts out of the draws made.
+assert {r["draws"] for r in _spread9d.values()} == {"20000"}
+sd_draws = f"{int(_spread9d['BERT']['draws']):,}"
+_none9d = [int(_spread9d[w]["no_comparison_draws"]) for w in _aborted9d]
+sd_none_lo, sd_none_hi = f"{min(_none9d):,}", f"{max(_none9d):,}"
+_rnnt9d = _spread9d["RNN-T"]
+assert _rnnt9d["from_in_to_range"] == "8" and _rnnt9d["from_runs_above_step"] == "4" and float(_rnnt9d["to_tpu_largest_step_pct"]) < 1
+assert min(float(_rnnt9d[k]) for k in ("ratio_low", "valid_ratio_low")) > 1
+sd_rnnt_tpe = f"{float(_rnnt9d['time_per_unit_ratio']):.2f}"
+sd_rnnt_tpe_low = f"{float(_rnnt9d['time_per_unit_ratio_below_step']):.2f}"
+assert all(float(_rnnt9d["time_per_unit_ratio_below_step"]) < float(_spread9d[w]["time_per_unit_ratio"]) for w in (_resnet9d, "Mask R-CNN"))
+# Sets that form one overlapping block; the prose says several run sets overlap in time.
+assert [w for w, r in _spread9d.items() if r["to_overlap_blocks"] == "1"] == ["3D U-Net", "RNN-T", "Mask R-CNN", "RetinaNet"]
+assert [w for w, r in _spread9d.items() if r["from_overlap_blocks"] == "1"] == ["RNN-T"]
+# The prose calls the two narrowest intervals narrower than 1% and quotes the Mask R-CNN start span.
+_mask9d, _retina9d = _spread9d["Mask R-CNN"], _spread9d["RetinaNet"]
+assert all(float(r["ratio_high"]) - float(r["ratio_low"]) < 0.01 for r in (_mask9d, _retina9d))
+sd_mask_start = f"{float(_mask9d['to_start_span_s']):.0f}"
+sd_mask_lo, sd_mask_hi = _range9d("Mask R-CNN")
+sd_rnnt_lo, sd_rnnt_hi = _range9d("RNN-T")
+sd_resnet_mask_gap = f"{(_speed9d[_resnet9d] - _speed9d['Mask R-CNN']) * 100:.1f}"
+```
+
+## Run Variation Behind Published Gains {#sec-run-variation-published-gains}
+
+Published MLPerf Training times show why a ratio has to be read alongside the runs behind it. NVIDIA's submissions with eight H100-SXM5-80GB graphics processing units (GPUs) match on six workloads across MLPerf Training v2.1 (November 2022) and v3.0 (June 2023), and all six published times improved [@MLCommons2022TrainingV21Results; @MLCommons2023TrainingV30Results]. We divided the v2.1 time by the v3.0 time for each workload and resampled the converged runs in each round to place a 95% bootstrap interval around each ratio.[^fn-mlperf-h100-method-c07] @fig-ch09-mlperf-software-dividend plots the results.
+
+In the per-run logs, the two rounds separate cleanly for BERT, ResNet-50, Mask R-CNN, and RetinaNet. On each of these workloads, even the slowest converged v3.0 run finished faster than the fastest converged v2.1 run.
+
+[^fn-mlperf-h100-method-c07]: **How the ratios and intervals were computed**: MLPerf's convergence rules lengthened the published v2.1 ResNet-50 time by a `{python} sd_resnet_scale`% scaling factor, which the plotted ratio leaves out so that both rounds use unscaled times. The BERT, ResNet-50, and Mask R-CNN comparisons each involve one aborted run, and the intervals hold that number fixed. When every run is resampled instead, some samples contain more aborted runs than the rules allow in a score, which is why we do not rank the workloads.
+
+The run times of the other two workloads, RNN-T and 3D U-Net, overlap between rounds. Eight of ten v2.1 RNN-T times fall within the v3.0 range. For 3D U-Net, the number of epochs needed to converge varies by about a third from run to run, so `{python} sd_unet_in` of the 40 v2.1 times fall within the v3.0 range. The interval around the `{python} sd_unet`$\times$ ratio extends from `{python} sd_unet_lo`$\times$ to `{python} sd_unet_hi`$\times$. Although NVIDIA reports a time-to-train gain for 3D U-Net, the logs do not establish one.[^fn-mlperf-h100-logs-c07]
+
+[^fn-mlperf-h100-logs-c07]: **What else the run logs show**: Four v2.1 RNN-T runs took longer per epoch than the other six, for reasons the logs do not explain, and without them the gain in time per epoch falls from `{python} sd_rnnt_tpe`$\times$ to `{python} sd_rnnt_tpe_low`$\times$. The 3D U-Net gain per epoch is steadier, at `{python} sd_unet_tpe`$\times$, but its 40 v3.0 runs overlapped in time, as did several other sets, including five v3.0 Mask R-CNN runs that started within `{python} sd_mask_start`\ s of one another. Runs that execute at the same time may share conditions, so they are weaker evidence than separate repetitions.
+
+Even when the run times do not overlap, a bootstrap interval from one pair of submissions describes how much the times varied within those submissions. It does not give the uncertainty of the underlying gain. The submission rules allow a submitter to score a consecutive median window from extra runs and drop one aborted run [@MLCommons2023TrainingRules]. MLCommons also states on both results pages that even the averaged result varies very roughly $\pm 2.5$% for imaging benchmarks and $\pm 5$% for the others [@MLCommons2022TrainingV21Results; @MLCommons2023TrainingV30Results], whereas our Mask R-CNN and RetinaNet intervals are narrower than 1%. If MLCommons counts these detection benchmarks as imaging, which the pages do not say, the `{python} sd_retina_pct`% RetinaNet gain is about the size of that stated variation. The figures do not establish the uncertainty of the `{python} sd_resnet_mask_gap` percentage-point difference between the ResNet-50 and Mask R-CNN gains.
+
 ## Qualifying Proxies and Calibration {#sec-proxy-mismatch-metric-gaming-and-calibration}
 
 Independent confirmatory evaluation tests a selected candidate, but exploration also needs fast analytical cost models, cycle-approximate simulators, and learned surrogates to decide which candidates are worth running through slower reference tools. When a fast surrogate diverges from physical behavior, search can exploit what the model omits, such as dynamic random-access memory (DRAM) bank serialization, interconnect contention, or thermal dissipation limits. The proxy score then improves while the implementable hardware does not, a failure mode introduced in @sec-support-limits as microarchitectural proxy gaming [@Goodhart1975MonetaryManagement; @Strathern1997Goodhart].
@@ -593,6 +707,41 @@ A proxy needs checks of its own, in addition to the matched conditions, uncertai
 : **Missing reference cases and poor agreement limit a proxy in different ways.** Where no reference case was sampled, the proxy's accuracy is unknown. Where cases were sampled, large errors limit its estimates and unstable rankings limit its use for ordering candidates. {#tbl-proxy-diagnostics tbl-colwidths="[24,38,38]"}
 
 A proxy too noisy for fine ranking might still support coarse screening if its false-acceptance and false-rejection behavior is acceptable for that screen. Measuring false rejections takes deliberate effort, because a rejected candidate normally never reaches the reference tool. The team must send a random sample of rejected candidates to the reference tool. From the results, the team estimates the fraction of rejected candidates that the reference would accept. To estimate the fraction of all reference-acceptable candidates that the screen rejects, the team also needs reference results for candidates that passed the screen. It estimates the number of reference-acceptable candidates in each group by multiplying the group's size by its estimated acceptance fraction under the reference. The sum of the two estimates gives the estimated total number of candidates the reference would accept across both groups. To estimate the false-rejection rate, the team divides the rejected group's estimate by that total. Extra samples near the cutoff are also useful, but they should be reported separately or weighted by the inverse of their selection probabilities. The intended use determines the tolerance; failure on one use neither rules out nor qualifies another.
+
+### Calibrated Intervals for Screening {#sec-calibrated-intervals-screening}
+
+A point estimate alone does not show how close a candidate might be to a hard limit. Attaching a calibrated uncertainty interval to each estimate makes the screening decision clearer. Suppose a predictor estimates post-synthesis standard-cell area at $1.42\ \text{mm}^2$ against a cell-area budget of $1.50\ \text{mm}^2$. An interval that straddles the budget leaves the decision unresolved and calls for reference synthesis. Split-conformal prediction[^fn-split-conformal-c07] constructs such an interval from a frozen predictor's errors on a separate calibration set [@LeiEtAl2018Conformal; @AngelopoulosBates2021Conformal]. The margin $q_{1-\alpha}$ is set just wide enough that a target share $1-\alpha$ of the calibration errors, such as 90%, falls within it, with a slight upward correction for a finite calibration set. To apply that correction, sort the $n$ absolute calibration errors from smallest to largest and take the error of rank $\lceil(n+1)(1-\alpha)\rceil$, counting from one, as the margin. If the rank exceeds $n$, the margin is infinite. The resulting interval is
+
+[^fn-split-conformal-c07]: **Split-conformal prediction**: A separate calibration dataset supplies residuals used to construct prediction intervals. Exchangeability between calibration and test samples supports the stated marginal coverage; the guarantee does not apply automatically to an adaptively selected finalist.
+
+$$
+\hat{C}(x) = [\hat{f}(x) - q_{1-\alpha}, \, \hat{f}(x) + q_{1-\alpha}].
+$$
+
+```{python}
+#| echo: false
+# Constructed teaching example: absolute area errors (mm^2) on 19 calibration designs.
+import math as _m5
+
+_cal = [0.01, 0.01, 0.02, 0.02, 0.03, 0.03, 0.04, 0.04, 0.05, 0.05,
+        0.06, 0.06, 0.07, 0.08, 0.08, 0.09, 0.10, 0.11, 0.14]
+_rank = _m5.ceil(round((len(_cal) + 1) * 0.90, 9))
+_q = sorted(_cal)[_rank - 1]
+_limit, _close, _clear = 1.50, 1.42, 1.35
+assert _close - _q < _limit < _close + _q and _clear + _q < _limit
+cp_n, cp_rank = str(len(_cal)), f"{_rank}th"
+cp_min, cp_max, cp_q = f"{min(_cal):.2f}", f"{max(_cal):.2f}", f"{_q:.2f}"
+cp_lo, cp_hi = f"{_close - _q:.2f}", f"{_close + _q:.2f}"
+cp_clear_hi = f"{_clear + _q:.2f}"
+```
+
+Here $\hat{f}(x)$ is the prediction for candidate $x$. To see the rule at work, take constructed absolute errors ranging from `{python} cp_min` to `{python} cp_max`\ mm² from `{python} cp_n` calibration designs. For a 90% target, the corrected margin is the `{python} cp_rank` smallest error, `{python} cp_q`\ mm². The candidate with a predicted cell area of $1.42\ \text{mm}^2$ then has an interval from `{python} cp_lo` to `{python} cp_hi`\ mm², which straddles the budget, so it goes to reference synthesis. A candidate with a predicted cell area of $1.35\ \text{mm}^2$ has an interval that ends at `{python} cp_clear_hi`\ mm² and passes the screen. The team must check footprint, shape, and placement constraints separately.
+
+*Coverage* is the probability that the interval contains the candidate's reference value. The guarantee requires calibration examples and the next test candidate to behave like interchangeable draws from the same candidate distribution, a condition called *exchangeability*. The condition holds when the calibration configurations and the next candidate are drawn independently from the same distribution. Under that assumption, coverage is at least $1-\alpha$ across new draws, not separately within every design region or for whichever finalist an optimizer selects. Coverage also puts no limit on interval width, so a wide interval can achieve high coverage while settling few design decisions. The cost model in @sec-method-evaluation-costs uses a different measure, validated coverage: the fraction of comparisons a screen settles within the study's error limits without a reference evaluation.
+
+Neither kind of coverage carries over automatically once search begins. An optimizer that selects designs with extreme predicted scores can break exchangeability even when the workload and process stay fixed. Because the interval width is fixed, it gives no warning if coverage falls. Out-of-distribution tests can flag unfamiliar inputs, yet their silence never certifies coverage.[^fn-ood-c07] The workflow must therefore check intervals against reference observations from the actual candidate stream, including designs the screen would discard, so survivor-only checks do not hide false rejections.
+
+[^fn-ood-c07]: **Out-of-distribution detection**: Statistical tests or model scores flag inputs that differ from a reference distribution. Such detectors can support escalation, but their false alarms and missed shifts need evaluation; a lack of alarms does not establish that conformal coverage assumptions hold.
 
 ### Choosing What the Score Includes {#sec-score-omitted-metrics}
 
@@ -768,15 +917,7 @@ No candidate beat the $32 \times 32$ baseline by the 1% margin specified in the 
 
 The difference in modeled write counts also surfaced only after the run. A search sweeping aspect ratios $\theta \in \Theta$ and ranking candidates solely by $S$ has no basis for preferring the baseline over $16 \times 64$, and a tie-breaking rule could just as easily select the design with twice the modeled writes. To avoid that blind spot, the team must decide before the search runs whether memory traffic matters. When it does, the team must declare traffic alongside cycles as an explicit objective or constraint so that it shapes the search.
 
-This blind spot is an instance of a broader pattern called the Whac-a-Mole regression effect (@sec-law-whac-a-mole in @sec-appendix-b-laws-paradoxes), in which optimizing a single scalar hides a regression in an omitted dimension. Even when a multi-objective comparison confirms improvement in the target metrics, the scores alone cannot explain why the hardware improved.
-
-::: {.callout-law title="The Whac-a-Mole Regression Effect"}
-**The classical principle:** Optimizing a single scalar metric can hide trade-offs in quantities the score omits. Those quantities need their own checks; improvement in one metric neither establishes that they are acceptable nor implies that they must regress.
-
-**What goes wrong:** Two arrays with tied scores look interchangeable, and the search has no reason to report the write counts that separate them.
-
-**What to do instead:** Before the search begins, list the quantities the score omits and give each one a limit or a check of its own (@sec-law-whac-a-mole in @sec-appendix-b-laws-paradoxes).
-:::
+This blind spot is an instance of a broader pattern called the Whac-a-Mole regression effect (@sec-law-whac-a-mole in @sec-appendix-b-laws-paradoxes), in which optimizing a single scalar hides a regression in an omitted dimension. A better score does not show that the omitted quantities are acceptable, nor does it mean that they got worse. Before the search begins, the team should therefore list the quantities the score omits and give each one a limit or a check of its own. Even when a multi-objective comparison confirms improvement in the target metrics, the scores alone cannot explain why the hardware improved.
 
 ## Outcome, Mechanism, and Counterfactual Reasoning {#sec-outcome-mechanism-counterfactual}
 
@@ -926,7 +1067,7 @@ Repeatedly choosing surrogate versions against the same held-out designs comprom
 
 Qualification can also expire while the method itself stays unchanged. A *distribution shift* can move workloads or candidates away from the qualification data [@QuinoneroCandelaEtAl2009DatasetShift], or tool revisions and new PVT corners can alter how a candidate behaves. As soon as the team knows of such a change, it must revisit the affected check without waiting for an error monitor to raise an alarm. The team needs new reference measurements to test whether the proxy still supports its intended use.
 
-The conformal coverage guarantee introduced in @sec-support-limits holds when the calibration designs and new candidates are exchangeable, meaning that their joint distribution is unchanged by reordering them. Under this condition, the prediction interval contains the true value with at least the stated probability on average, although coverage can be lower in individual regions. A shift in the input distribution [@TibshiraniEtAl2019CovariateShift] or the optimizer's adaptive selection of finalists can break exchangeability. For example, a design with slightly negative timing slack can pass a screen that requires nonnegative predicted slack only if the predictor overestimates its slack. Such errors can occur more often among finalists than among calibration designs, and interval coverage can fall when they are large enough to put the true slack below the interval. Widening an interval by hand does not restore the guarantee.
+The conformal coverage guarantee introduced in @sec-calibrated-intervals-screening holds when the calibration designs and new candidates are exchangeable, meaning that their joint distribution is unchanged by reordering them. Under this condition, the prediction interval contains the candidate's reference value with at least the stated probability on average, although coverage can be lower in individual regions. A shift in the input distribution [@TibshiraniEtAl2019CovariateShift] or the optimizer's adaptive selection of finalists can break exchangeability. For example, a design with slightly negative timing slack can pass a screen that requires nonnegative predicted slack only if the predictor overestimates its slack. Such errors can occur more often among finalists than among calibration designs, and interval coverage can fall when they are large enough to put the true slack below the interval. Widening an interval by hand does not restore the guarantee.
 
 Conformal methods can address different consequences of selection. Some restore interval coverage under a computable shift when a model itself chooses the test designs [@FannjiangEtAl2022FeedbackCovariateShift]. Importance weighting gives a calibration design more weight when the search is more likely to propose it than the calibration procedure is, and less weight when the reverse holds. This correction requires the relative likelihood of each design under the two procedures, and every design the search can propose must also be possible under the calibration procedure. It also assumes that the distribution of reference outcomes for a given design stays the same. A language-model generator rarely exposes its proposal distribution in that form.
 

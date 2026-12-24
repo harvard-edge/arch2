@@ -33,3 +33,6 @@ The IDs are not reused.
 
 - **CLM-11-001, retired.** The opening's mask-cost clause was deleted. The chapter's later capital discussion keeps the estimate by node.
 - **CLM-11-060, retired.** The aside on the AlphaChip dispute was deleted. Chapters 1 and 5 keep it.
+
+## Passages moved between chapters, 2026-12-24
+

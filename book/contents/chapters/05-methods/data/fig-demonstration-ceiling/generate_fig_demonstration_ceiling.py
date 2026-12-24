@@ -2,7 +2,7 @@
 """
 Generate fig-demonstration-ceiling: playing strength of AlphaGo versions.
 
-Every value comes from book/contents/chapters/01-moonshot/data/fig-demonstration-ceiling/chapter1-alphago-elo.csv, which transcribes
+Every value comes from book/contents/chapters/05-methods/data/fig-demonstration-ceiling/chapter1-alphago-elo.csv, which transcribes
 the Elo ratings Silver et al. (Nature 2017) report from one 5 s per move
 tournament (text accompanying their Fig. 6b). The figure separates versions that
 started from human data from versions trained only by self-play against the
@@ -29,7 +29,7 @@ from book._python.plots import COLORS, apply_style  # noqa: E402
 
 apply_style()
 
-DATA = REPO_ROOT / "book/contents/chapters/01-moonshot/data/fig-demonstration-ceiling/chapter1-alphago-elo.csv"
+DATA = REPO_ROOT / "book/contents/chapters/05-methods/data/fig-demonstration-ceiling/chapter1-alphago-elo.csv"
 
 
 def load_rows():
@@ -42,7 +42,7 @@ def load_rows():
 
 
 def main():
-    img_dir = REPO_ROOT / "book" / "contents" / "chapters" / "01-moonshot" / "images"
+    img_dir = REPO_ROOT / "book" / "contents" / "chapters" / "05-methods" / "images"
     out_svg = img_dir / "fig-demonstration-ceiling.svg"
     out_pdf = img_dir / "fig-demonstration-ceiling.pdf"
     out_png = img_dir / "fig-demonstration-ceiling.png"

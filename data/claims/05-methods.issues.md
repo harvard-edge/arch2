@@ -54,3 +54,9 @@ The IDs are not reused.
 
 - **CLM-05-029, retired.** The AutoTVM schedule-space size was a repeat of Chapter 2, which keeps it.
 - **CLM-05-030, retired.** The Timeloop search-strategy sentence was a repeat of Chapter 2's account of mapping growth.
+
+## Passages moved between chapters, 2026-12-24
+
+- **CLM-05-037, retired.** Its sentence moved to `07-feedback`, where the claim is now CLM-07-062. IDs are not reused.
+- **CLM-05-044, retired.** Its sentence moved to `07-feedback`, where the claim is now CLM-07-063. IDs are not reused.
+- **CLM-05-043, retired.** Its sentence moved to `07-feedback`, where the claim is now CLM-07-070. IDs are not reused.

@@ -481,13 +481,7 @@ None of these numbers is a design constant. A study meant to decide whether to o
 
 [^fn-offload-spread-c02]: **Spread across runs**: The batched-call crossover held across these runs, whereas the others moved by a full step of the size grid, a shift that one run cannot reveal. That step measures spread within this session, not the full range of the resident and copy crossovers. The lower end of the copy range also depends on the statistic, because `{python} ob_copy_low_runs` of the `{python} ob_runs` runs crosses at `{python} ob_copy_low` by median time, whereas comparing mean times puts all of them at `{python} ob_copy_mean`. We set aside three earlier runs on the same machine, on AC power with an older PyTorch release, because their sixteen-launch arm waited only once. With resident operands, they crossed at `{python} ob_old_res`. With copies, one of them led the host at `{python} ob_gap_lead`, fell behind at `{python} ob_gap_back`, and led again from `{python} ob_gap_again`. The batched-call crossover stayed at `{python} ob_one` in those runs as well.
 
-::: {.callout-failure-mode title="The unamortized offload wall"}
-**The trap.** A team treats the local matrix-multiply acceleration of an NPU as the expected system speedup.
-
-**The mechanism.** Invocation and transfer costs can outweigh the time saved. An optimized host can also erase an apparent gain measured against scalar code.
-
-**The lesson.** Compare complete offloads against optimized host execution. Test whether fusion, batching, local reuse, or a cheaper submission path changes the result. If feasible changes still leave the offload below break-even, keep the work on the host.
-:::
+The speedup of a matrix-multiply unit alone therefore says little about the speedup of the system that contains it. Invocation and transfer costs can outweigh the time saved, and a gain measured against scalar code can disappear against an optimized host. The team should compare the complete offload with optimized host execution and then test whether fusion, batching, local reuse, or a cheaper submission path changes the result. If feasible changes still leave the offload below break-even, the work should stay on the host.
 
 A profitable offload thus requires more than a faster datapath. It needs a workable mapping and invocation path, and it may require changing the boundary between software and hardware. Integrating the resulting blocks adds a further set of physical and behavioral constraints.
 
@@ -514,7 +508,7 @@ A broader boundary does not require cycle-level simulation of every component. A
 
 Within that boundary, a hardware organization still needs software that can use it. The offload example shows why compiler mappings and runtime behavior belong in the comparison, and why changing either can alter the value of hardware that is already fixed.
 
-## Workload Volatility and Software–Hardware Coupling
+## Workload Volatility and Software–Hardware Coupling {#sec-workload-volatility-coupling}
 
 A compiler can fuse operations into a payload large enough to amortize an accelerator launch, or introduce spills that erase the expected saving. The evaluation therefore needs a working software path that compiles and schedules the workload and drives the candidate hardware. That path continues to change after silicon is fixed, which creates two related pressures. A specialized mechanism must be made usable, and it must remain useful as workloads evolve.
 
@@ -742,55 +736,17 @@ ml12_std_ttft = f"{round(_ml12['latency_contract_ms']['standard_ttft_ms']):,}"
 ml12_std_tpot = f"{round(_ml12['latency_contract_ms']['standard_tpot_ms']):,}"
 ml12_int_ttft = f"{round(_ml12['latency_contract_ms']['interactive_ttft_ms']):,}"
 ml12_int_tpot = f"{round(_ml12['latency_contract_ms']['interactive_tpot_ms']):,}"
-ml12_min_pct = f"{100 * _ml12['minimum_interactive_fraction']:.1f}"
-ml12_max_pct = f"{100 * _ml12['maximum_interactive_fraction']:.1f}"
-ml12_med_pct = f"{100 * _ml12['median_interactive_fraction']:.1f}"
-_ml12_steps = {step["filter"]: step for step in _ml12["filter_counts"]}
-ml12_candidates = _ml12["filter_counts"][0]["kept"]
-ml12_drop_open = _ml12_steps["closed division"]["dropped"]
-ml12_drop_nodes = _ml12_steps["one node"]["dropped"]
-ml12_drop_accel = _ml12_steps["eight accelerators"]["dropped"]
-ml12_drop_unpaired = _ml12["filter_counts"][-1]["dropped"]
-assert sum(step["dropped"] for step in _ml12["filter_counts"][1:]) == ml12_candidates - ml12_logs
-assert _ml12["power_measured_pairs"] == 1
-_ml12_shared = _ml12["largest_shared_operating_point"]
-assert (_ml12_shared["family"], _ml12_shared["pairs"]) == ("H200-SXM", 9)
-ml12_shared_lo = f"{100 * _ml12_shared['minimum_interactive_fraction']:.1f}"
-ml12_shared_hi = f"{100 * _ml12_shared['maximum_interactive_fraction']:.1f}"
-ml12_shared_std = f"{_ml12_shared['standard_target_qps']:g}"
-ml12_shared_int = f"{_ml12_shared['interactive_target_qps']:g}"
-_ml12_rates = _ml12["target_rate_tracking"]
-assert _ml12_rates["pairs_at_most_common_interactive_target"] == 11
 assert ml12_pairs == 20
-ml12_rate_dev = f"{100 * _ml12_rates['largest_deviation_from_target_ratio']:.2f}"
-ml12_rate_med = f"{100 * _ml12_rates['median_target_ratio']:.1f}"
-_ml12_bound = _ml12["latency_bound_share"]
-assert _ml12_bound["logs_at_or_over_a_bound"] == 0
-ml12_std_bound_lo = f"{100 * _ml12_bound['standard_minimum']:.1f}"
-ml12_std_bound_hi = f"{100 * _ml12_bound['standard_maximum']:.1f}"
-ml12_int_bound_lo = f"{100 * _ml12_bound['interactive_minimum']:.1f}"
-ml12_int_bound_hi = f"{100 * _ml12_bound['interactive_maximum']:.1f}"
 _ml12_cross = _ml12["standard_logs_against_interactive_bounds"]
 assert _ml12_cross["logs_meeting_both"] == 0
-ml12_std_ttft_min = f"{_ml12_cross['minimum_ttft_p99_ms']:.0f}"
-ml12_std_tpot_min = f"{_ml12_cross['minimum_tpot_p99_ms']:.0f}"
-_ml12_conf = _json2ml.loads(
-    (_Path2ml(_ap2ml.__file__).resolve().parents[2]
-     / "data" / "studies" / "12-mlperf-latency-contract" / "user_conf_targets.json").read_text(encoding="utf-8")
-)
-ml12_conf_files = _ml12_conf["user_conf_files"]
-ml12_conf_diff = _ml12_conf["different_from_log"]
+# Round these minima down, so "at least" stays true.
+ml12_std_ttft_min = f"{int(_ml12_cross['minimum_ttft_p99_ms'])}"
+ml12_std_tpot_min = f"{int(_ml12_cross['minimum_tpot_p99_ms'])}"
 ```
 
-In MLPerf Inference v5.0, we compare two 99th-percentile latency rules using `{python} ml12_pairs` matched pairs of single-node, eight-accelerator Llama 2 70B server submissions, recorded across `{python} ml12_logs` logs [@MLCommons2025InferenceV50Results].[^fn-mlperf-selection-c02] In a server run, queries arrive at a target rate that the submitter sets. The run passes only if a high percentile of its response times stays within the latency limits [@ReddiEtAl2020MLPerfInference]. The Standard condition, which the v5.0 rules call Conversational, sets limits of `{python} ml12_std_ttft`\ ms for time to first token and `{python} ml12_std_tpot`\ ms for time per output token. The Interactive condition tightens those bounds to `{python} ml12_int_ttft`\ ms and `{python} ml12_int_tpot`\ ms. Every Standard log misses both Interactive bounds, with 99th-percentile latencies of at least `{python} ml12_std_ttft_min`\ ms to first token and `{python} ml12_std_tpot_min`\ ms per output token. A throughput result established under the looser requirement therefore cannot answer the stricter design question.
+In MLPerf Inference v5.0, we compare two 99th-percentile latency rules using `{python} ml12_pairs` matched pairs of single-node, eight-accelerator Llama 2 70B server submissions, recorded across `{python} ml12_logs` logs [@MLCommons2025InferenceV50Results]. In a server run, queries arrive at a target rate that the submitter sets. The run passes only if a high percentile of its response times stays within the latency limits [@ReddiEtAl2020MLPerfInference]. The Standard condition, which the v5.0 rules call Conversational, sets limits of `{python} ml12_std_ttft`\ ms for time to first token and `{python} ml12_std_tpot`\ ms for time per output token. The Interactive condition tightens those bounds to `{python} ml12_int_ttft`\ ms and `{python} ml12_int_tpot`\ ms. Every Standard log misses both Interactive bounds, with 99th-percentile latencies of at least `{python} ml12_std_ttft_min`\ ms to first token and `{python} ml12_std_tpot_min`\ ms per output token. A throughput result established under the looser requirement therefore cannot answer the stricter design question.
 
-[^fn-mlperf-selection-c02]: **Matched-pair filtering and configuration files**: The selection starts from the `{python} ml12_candidates` server rows for the two conditions at the 99% accuracy target and drops `{python} ml12_drop_open` open-division rows, `{python} ml12_drop_nodes` multi-node row, `{python} ml12_drop_accel` rows with other than eight accelerators, and `{python} ml12_drop_unpaired` rows from systems submitted under only one condition (retaining one power-measured Fujitsu H100 NVL pair as that system's sole submission). Separately, `{python} ml12_conf_diff` of the `{python} ml12_conf_files` published `user.conf` files list a target rate different from the one in the run log. In most of those cases, the listed rate is lower.
-
-The logs say much less about what the tighter bounds cost, because the submitters chose the rates. Within each pair, the ratio of Interactive to Standard throughput closely follows the ratio of the two target rates (@fig-ch09-mlperf-latency-contract). Each log holds only one passing run and no failed run at a higher rate, so the logs cannot show whether a higher rate would have passed.[^fn-mlperf-margins-c02] An architect comparing machines therefore needs both the latency rule and the target rate for each result.
-
-[^fn-mlperf-margins-c02]: **Latency margins and shared settings**: No log reports a 99th-percentile latency at its bound. Whichever of the two latencies sits closer to its limit reaches `{python} ml12_std_bound_lo`% to `{python} ml12_std_bound_hi`% of that limit in the Standard logs and `{python} ml12_int_bound_lo`% to `{python} ml12_int_bound_hi`% in the Interactive logs. MLPerf judges each run by an early-stopping estimate that sits above the reported latency, so the closest runs may have little margin left. The twenty pairs are not independent replications, and batch sizes or serving schedules may differ within each pair. Nine H200 SXM pairs share one target-rate setting of `{python} ml12_shared_std` and `{python} ml12_shared_int` queries per second. Their Interactive throughput is `{python} ml12_shared_lo`% to `{python} ml12_shared_hi`% of Standard, and that setting's `{python} ml12_rate_med`% ratio sets the `{python} ml12_med_pct`% overall median.
-
-![**Interactive throughput follows the target rates submitters chose.** Paired MLPerf Inference v5.0 closed Llama 2 70B server submissions [@MLCommons2025InferenceV50Results]: (a) 99th-percentile latency targets for the Standard and Interactive conditions, and (b) Interactive throughput as a share of Standard (`{python} ml12_min_pct`% to `{python} ml12_max_pct`%) across `{python} ml12_pairs` eight-accelerator pairs. The run logs put each share within `{python} ml12_rate_dev`% of the ratio of the two target rates, so each share reflects the ratio the submitter chose to target. The logs cannot show whether a higher rate would have passed. Nine pairs share one setting, so the pairs are not independent.](images/fig-ch09-mlperf-latency-contract){#fig-ch09-mlperf-latency-contract width="100%" fig-alt="Two-panel chart, a horizontal bar chart beside a dot plot, of 20 matched eight-accelerator Llama 2 70B server pairs in MLPerf Inference v5.0. Panel (a) compares the 99th-percentile latency targets in milliseconds between the Standard condition (2,000 milliseconds first token and 200 milliseconds per output token) and the Interactive condition (450 milliseconds and 40 milliseconds). Panel (b) plots Interactive throughput as a percentage of Standard throughput across 20 NVIDIA H100 SXM, H100 NVL, H200 NVL, H200 SXM, and B200 SXM system pairs, ranging from 42.0 percent to 65.5 percent. Each point lies near the ratio of the two target query rates set for its pair, and nine H200 SXM points overlap near 58.8 percent because they share one setting."}
+The logs do not show what the tighter bounds cost, because each submitter chose its own target rate and each log holds only one passing run. An architect comparing machines therefore needs both the latency rule and the target rate for each result (@sec-benchmark-health-standardization).
 
 The two latency rules set two different tasks. Whereas a faster kernel for the original workload can strengthen the case for existing hardware, a new model shape, accuracy target, or latency requirement defines a different task and changes what the machine must accomplish. Standardized benchmarks hold those tasks and run rules fixed long enough to compare systems, allowing teams to optimize their software within a single MLPerf version, division, scenario, and accuracy target while retaining a defined comparison [@ReddiEtAl2020MLPerfInference]. Once those conditions change, earlier measurements may need to be repeated.
 
@@ -974,7 +930,7 @@ _wv_abs = {y: float(_wv[y][_wv_v]) - float(_wv[y][_wv_d]) for y in (2010, 2014, 
 wv_abs_2010 = f"{-_wv_abs[2010]:.1f}"
 wv_abs_2014 = f"{_wv_abs[2014]:.1f}"
 wv_abs_2022 = f"{_wv_abs[2022]:.1f}"
-# The 2007 row must stay a separate survey, and the caption types these values.
+# The 2007 row must stay a separate survey.
 assert _wv[2007]["survey"] != _wv[2010]["survey"]
 assert all(_wv[y]["survey"] == _wv[2010]["survey"] for y in _wv if y >= 2010)
 assert (wv_v_wilson, wv_d_wilson, wv_v_cagr, wv_d_cagr) == ("55", "44", "3.7", "3.1")
@@ -999,95 +955,9 @@ assert (wo_fs_from, wo_fs_year, wo_fs_last) == (32, 2024, 14)
 
 Industry surveys report the share of project time devoted to verification and the size of verification teams. They also report a separate outcome, whether the first silicon succeeded. In the Wilson Research Group surveys of integrated circuit (IC) and ASIC projects, mean verification time exceeded half of project time in each wave from 2014 to 2020 [@Foster2021WilsonPart8]. In each wave after 2020, the share of projects reporting first-silicon success fell, moving from about `{python} wo_fs_from`% to `{python} wo_fs_last`% in the `{python} wo_fs_year` Siemens-sponsored study [@Foster2021WilsonPart12; @Foster2023WilsonPart12; @Foster2025WilsonVerification2024].
 
-Staffing shows a smaller shift (@fig-verification-demand-scissors). Across the comparable worldwide waves from 2010 to 2022, mean peak staffing on IC and ASIC projects rose `{python} wv_v_wilson`% for verification against `{python} wv_d_wilson`% for design, or `{python} wv_v_cagr`% against `{python} wv_d_cagr`% per year [@Foster2021WilsonPart8; @Foster2022WilsonVerificationStudy].[^fn-far-west-boundary-c02] The 2022 study, commissioned by the verification-tool vendor Siemens, drew 980 participants across FPGA and ASIC projects [@Foster2022WilsonPrologue], and the 2022 staffing figures are read from a chart in the report and constrained by its stated growth. The faster growth in verification staffing came early. From 2010 to 2014, verification staffing rose `{python} wv_v_early`% against `{python} wv_d_early`% for design. From 2014 to 2022, design staffing grew faster, rising `{python} wv_d_late`% against `{python} wv_v_late`% for verification, and the rounded survey means show both groups near parity over that interval.
+Verification staffing has grown somewhat faster than design staffing. Across the comparable worldwide waves from 2010 to 2022, mean peak staffing on IC and ASIC projects rose `{python} wv_v_wilson`% for verification against `{python} wv_d_wilson`% for design, or `{python} wv_v_cagr`% against `{python} wv_d_cagr`% per year [@Foster2021WilsonPart8; @Foster2022WilsonVerificationStudy].[^fn-far-west-boundary-c02] The 2022 study, commissioned by the verification-tool vendor Siemens, drew 980 participants across FPGA and ASIC projects [@Foster2022WilsonPrologue], and the 2022 staffing figures are read from a chart in the report and constrained by its stated growth. The faster growth in verification staffing came early. From 2010 to 2014, verification staffing rose `{python} wv_v_early`% against `{python} wv_d_early`% for design. From 2014 to 2022, design staffing grew faster, rising `{python} wv_d_late`% against `{python} wv_v_late`% for verification, and the rounded survey means show both groups near parity over that interval.
 
 [^fn-far-west-boundary-c02]: **Survey boundary at 2007**: Published Wilson charts also print a 2007 point of `{python} wv_v_fw` verification and `{python} wv_d_fw` design engineers from a North America–only Far West Research study [@Foster2013WilsonPart5]. The 2022 summary quotes growth of 146% against 50% since 2007, or about 6.2% against 2.7% per year [@Foster2022WilsonVerificationStudy], but that comparison crosses the change of survey, where the single step from 2007 to 2010 is `{python} wv_v_step`% for verification against `{python} wv_d_step`% for design.
-
-```{python}
-#| label: fig-verification-demand-scissors
-#| fig-cap: |
-#|   **In the worldwide Wilson surveys, verification staffing grew somewhat faster than design staffing from 2010 to 2022.**
-#|   Mean peak engineers per IC/ASIC project rose about 55% for verification and 44% for design, or 3.7% and 3.1% per year,
-#|   a much smaller difference than a reading from 2007 suggests [@Foster2021WilsonPart8; @Foster2022WilsonVerificationStudy].
-#|   The 2007 point comes from a separate Far West Research study limited to North America, so no line joins it to the Wilson waves
-#|   [@Foster2013WilsonPart5]. Filled markers are values printed in the source. Hollow 2022 markers are estimates read from its
-#|   chart and constrained by the study's stated growth, so the 2022 position of both lines is approximate.
-#| out-width: "100%"
-#| fig-alt: "Line chart of mean peak engineers per project. From 2010 to 2022 in the Wilson surveys, verification rises from 7.6 to about 11.8, up about 55 percent, and design rises from 8.1 to about 11.7, up about 44 percent, ending near parity. A separate 2007 Far West Research point, North America only, sits left of a dashed divider at 4.8 verification and 7.8 design engineers, with no line joining it to the Wilson waves."
-
-import csv
-from pathlib import Path
-
-import matplotlib.pyplot as plt
-import _python.plots as _ap
-from _python.plots import COLORS, apply_style
-
-apply_style()
-
-# Mean peak engineers per IC/ASIC project. Source data:
-# book/contents/chapters/02-pressures/data/fig-verification-demand-scissors/chapter2-wilson-verification-staffing.csv. The worldwide Wilson waves
-# form the lines; the 2007 Far West Research row stays apart and joins no line.
-# Rows with evidence_type == chart_read_constrained are drawn hollow; growth labels are computed.
-_root = Path(_ap.__file__).resolve().parents[2]
-with open(_root / "book/contents/chapters/02-pressures/data/fig-verification-demand-scissors/chapter2-wilson-verification-staffing.csv", encoding="utf-8") as fh:
-    staff = [r for r in csv.DictReader(fh) if r["year"].isdigit()]
-wilson = [r for r in staff if r["survey"] == "wilson_worldwide"]
-far_west = [r for r in staff if r["survey"] == "far_west_north_america"]
-assert len(far_west) == 1 and len(wilson) + 1 == len(staff)
-years = [int(r["year"]) for r in wilson]
-design = [float(r["design_engineers_mean_peak"]) for r in wilson]
-verif = [float(r["verification_engineers_mean_peak"]) for r in wilson]
-printed = [r["evidence_type"] == "printed_data_label" for r in wilson]
-fw_year = int(far_west[0]["year"])
-fw_design = float(far_west[0]["design_engineers_mean_peak"])
-fw_verif = float(far_west[0]["verification_engineers_mean_peak"])
-
-fig, ax = plt.subplots(figsize=(4.65, 2.45))
-fig.subplots_adjust(left=0.10, right=0.77, top=0.90, bottom=0.12)
-
-ax.plot(years, verif, color=COLORS["green"], linewidth=1.6, zorder=2)
-ax.plot(years, design, color=COLORS["blue"], linewidth=1.6, zorder=2)
-for x, v, d, solid in zip(years, verif, design, printed):
-    if solid:
-        ax.scatter([x], [v], s=22, color=COLORS["green"], zorder=3)
-        ax.scatter([x], [d], s=20, marker="s", color=COLORS["blue"], zorder=3)
-    else:
-        ax.scatter([x], [v], s=26, facecolors="white", edgecolors=COLORS["green"], linewidths=1.1, zorder=3)
-        ax.scatter([x], [d], s=24, marker="s", facecolors="white", edgecolors=COLORS["blue"], linewidths=1.1, zorder=3)
-
-ax.scatter([fw_year], [fw_verif], s=22, color=COLORS["green"], zorder=3)
-ax.scatter([fw_year], [fw_design], s=20, marker="s", color=COLORS["blue"], zorder=3)
-ax.text(fw_year, fw_verif - 0.45, f"{fw_verif:.1f}", ha="center", va="top", fontsize=6.0, color=COLORS["green"])
-ax.text(fw_year, fw_design - 0.45, f"{fw_design:.1f}", ha="center", va="top", fontsize=6.0, color=COLORS["blue"])
-
-_divide = (fw_year + years[0]) / 2
-ax.axvline(_divide, color=COLORS["ink"], linewidth=0.7, linestyle=(0, (3, 2)), zorder=1)
-ax.text(fw_year, 14.4, "Far West 2007\nNorth America", ha="center", va="top", fontsize=5.8, color=COLORS["ink"])
-ax.text((years[0] + years[-1]) / 2, 14.4, "Wilson 2010–2022, worldwide", ha="center", va="top", fontsize=5.8, color=COLORS["ink"])
-
-_v_up = (verif[-1] / verif[0] - 1) * 100
-_d_up = (design[-1] / design[0] - 1) * 100
-ax.text(years[-1] + 0.6, verif[-1] + 0.25, f"verification\n+{_v_up:.0f}% since {years[0]}",
-        va="bottom", fontsize=6.0, color=COLORS["green"], clip_on=False)
-ax.text(years[-1] + 0.6, design[-1] - 0.25, f"design\n+{_d_up:.0f}% since {years[0]}",
-        va="top", fontsize=6.0, color=COLORS["blue"], clip_on=False)
-
-ax.set_xlim(fw_year - 1.5, years[-1] + 0.5)
-ax.set_ylim(0, 14.5)
-ax.set_xticks([fw_year] + years)
-ax.set_yticks([0, 4, 8, 12])
-ax.set_ylabel("mean peak engineers per project", fontsize=7)
-ax.tick_params(axis="both", labelsize=6.5, length=2.5, width=0.6, pad=2)
-ax.grid(axis="y", color=COLORS["grid"], linewidth=0.6)
-
-for spine in ["top", "right"]:
-    ax.spines[spine].set_visible(False)
-ax.spines["left"].set_color(COLORS["ink"])
-ax.spines["bottom"].set_color(COLORS["ink"])
-
-plt.show()
-plt.close(fig)
-```
 
 The survey results reported here show that verification took a large share of project time. They do not show whether that share was rising or why first-silicon success fell after 2020. From staffing averages alone, we cannot isolate a single cause for the staffing changes or tell how engineering effort changes when a team adds more candidates. A candidate that reuses a familiar interface may retain much of its test and proof infrastructure; a changed interface can require new properties, stimulus, and failure analysis. The cost depends on what changed and what assurance the decision requires.
 

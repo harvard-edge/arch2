@@ -2,6 +2,7 @@
 
 Active hand-authored figures:
 
+- `fig-whac-a-mole`: Conceptual repair-and-rollback diagram (no measured values) showing candidate recurrence through physical-artifact signatures and the additional controller-state checks needed to identify a workflow cycle; hand-authored SVG.
 - `F6-environment-tool-interface`: request checking, invocation, parsing, and
   run recording.
 - `F6c-runtime-object-state`: request, attempt, backend execution, returned

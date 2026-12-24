@@ -120,7 +120,7 @@ def main():
         "first": series[0],
         "last": series[-1],
         "original_options_present_in_every_sampled_release": all(
-            s["present_in_v4_4"] == 10 for s in series
+            s["present_in_v4_4"] == len(original) for s in series
         ),
         "years_between_endpoints": (
             datetime.date.fromisoformat(series[-1]["date"])
@@ -131,25 +131,31 @@ def main():
         "counted_Kconfig_names_absent_from_registry": sorted(previous - registry_names),
     }
     (HERE / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+    # Plot what was saved, not what is in memory.
+    with (HERE / "release_counts.csv").open() as handle:
+        saved = [
+            {k: int(v) if k in ("options", "present_in_v4_4", "other_options") else v for k, v in row.items()}
+            for row in csv.DictReader(handle)
+        ]
     apply_style()
     fig, ax = plt.subplots(figsize=(6.8, 2.8))
-    x = range(len(series))
+    x = range(len(saved))
     ax.bar(
         x,
-        [s["present_in_v4_4"] for s in series],
+        [s["present_in_v4_4"] for s in saved],
         color=COLORS["evidence"],
         label="Options already present in v4.4",
         width=0.65,
     )
     ax.bar(
         x,
-        [s["other_options"] for s in series],
-        bottom=[s["present_in_v4_4"] for s in series],
+        [s["other_options"] for s in saved],
+        bottom=[s["present_in_v4_4"] for s in saved],
         color=COLORS["designspace"],
         label="Other options present in that release",
         width=0.65,
     )
-    for i, s in enumerate(series):
+    for i, s in enumerate(saved):
         ax.text(
             i,
             s["options"] + 1.2,
@@ -159,7 +165,7 @@ def main():
         )
     ax.set(
         xticks=list(x),
-        xticklabels=[s["tag"] + "\n" + s["date"][:4] for s in series],
+        xticklabels=[s["tag"] + "\n" + s["date"][:4] for s in saved],
         ylim=(0, 60),
         yticks=[0, 10, 20, 30, 40, 50, 60],
         ylabel="Selectable erratum workaround options",
@@ -174,14 +180,14 @@ def main():
     save_figure_bundle(
         fig,
         ROOT
-        / "book/contents/chapters/09-patterns/images/fig-ch09-linux-arm64-errata-workarounds",
+        / "book/contents/chapters/11-ownership/images/fig-ch09-linux-arm64-errata-workarounds",
     )
     plt.close(fig)
     record_build(
         HERE,
         {
             "source_files_hash_verified": len(manifest["files"]),
-            "release_snapshots": 10,
+            "release_snapshots": len(series),
             "all_config_blocks_parsed": True,
             "excluded_helpers_retained": True,
             "registry_disagreements_retained_separately": True,
