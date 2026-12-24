@@ -1,0 +1,62 @@
+figure: fig-ch02-offload-break-even
+producer: "claude session 1a5e28de (current caption and alt text); data and generator as recorded in data/datasets/provenance.yml"
+auditor: codex-caption-cmos24b 2026-12-24
+audited_on: '2026-12-23'
+inputs:
+  caption: 2e6277eb1137d0868b66f3e9ca529a94150358414f10675f20c12a0e3050f976
+  data/studies/27-offload-break-even/medians.csv: 647b8061f3a4d1291a4e8d5d9051a5f8f5dbb7f7f7b5d673ee0fcfad09f13432
+  data/studies/27-offload-break-even/plot.py: 84467c7a26607800b46d34fc18d3848f844416e975fcbe2cc1fd61999a1f92ee
+  data/studies/27-offload-break-even/summary.json: 0a494a4a40ceb26eb076f63e8f279a7f3278424480c5e09e249a0e7681911c7e
+source_check: >-
+  Measured. Inspected data/studies/27-offload-break-even/collect.py, raw/run-*.csv,
+  host JSONs, README and runs.jsonl. Five consecutive battery runs on the M5 Max
+  have varying individual timings, randomized arm order and 2976 samples each.
+  Timed sums of 78.07, 78.23, 82.66, 73.27 and 87.97 seconds fit elapsed times
+  of 98.54, 96.82, 102.56, 93.11 and 108.83 seconds including warmup.
+  The earlier shared-wait protocol is retained separately. Default floating tensors,
+  Accelerate configuration, MPS transfers and waits agree with the panel descriptions
+  at the PyTorch API level. Transfers stay within unified memory.
+rerun:
+  command: "In a scratch copy preserving book/_python and book/_styles, cd data/studies/27-offload-break-even && /Users/VJ/GitHub/Arch2/.venv/bin/python reproduce.py && /Users/VJ/GitHub/Arch2/.venv/bin/python plot.py"
+  result: >-
+    medians.csv, summary.json and chapter PNG matched bytewise. Independent
+    statistics.median grouping by run, arm and n including pooled samples matched
+    all 576 cells. First median wins against the corresponding CPU from n=16
+    through 3072 were 512–768 resident, 768–1024 copied, 512–768 awaited
+    and 256 batched. The median pooled ratio through 256 was 15.41,
+    with individual ratios 5.83–17.59.
+attempts:
+  - attack: >-
+      Replace medians with means. Only run 1 crosses at 768 for copies by median,
+      and all cross at 1024 by mean as disclosed in the footnote.
+    outcome: survived
+  - attack: >-
+      Check alt text against the rendered log axes and every run. At 16 the pooled
+      CPU medians are 1.17 and 16.21 microseconds, GPU medians 0.229, 0.645,
+      0.238 and 3.509 ms. The approximate bands and crossing range describe
+      the curves despite small dips. All five traces per arm are drawn from CSV.
+    outcome: survived
+  - attack: >-
+      Test whether launch cost is isolated. Sixteen indexed matmuls with separate
+      allocations and waits versus one bmm change several costs together.
+      No dispatch-only control or kernel trace establishes the cause of the floor.
+    outcome: broken
+  - attack: >-
+      Check CLM-02-110 against the collection receipts. The host records 18 logical
+      cores and six configured threads. Wall times do not measure busy cores.
+      The other ledger reference is an earlier audit excluded by the brief.
+    outcome: broken
+negative_control: >-
+  Constructed scratch perturbation setting run 1 mps_bmm at 256 to 0.01 seconds
+  for every repetition changed the regenerated median to 10 ms and shifted the
+  independently computed first win from 256 to 384.
+limits: >-
+  Reanalyzed retained measurements without recollecting. One session and backend.
+  One batched API call does not establish the number of hardware dispatches.
+verdict: FAIL
+findings: >-
+  Replace the lead with “GPU time is nearly flat for small matrices, and batching
+  lowers the break-even size.” Use “one batched call” for “one launch.”
+  Replace the utilization explanation with “We did not establish how fully
+  the host used its cores.” Retain a process CPU time or profiler receipt
+  before quoting utilization.
