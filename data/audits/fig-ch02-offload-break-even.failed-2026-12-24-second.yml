@@ -1,0 +1,54 @@
+figure: fig-ch02-offload-break-even
+producer: claude session 1a5e28de
+auditor: codex-offload-1224 2026-12-24
+audited_on: '2026-12-24'
+inputs:
+  caption: d27d82c0c232256d2dbc49bb655d3e42a51a4ac29d174fe5718fd2b2cbfd7ad5
+  data/studies/27-offload-break-even/medians.csv: 647b8061f3a4d1291a4e8d5d9051a5f8f5dbb7f7f7b5d673ee0fcfad09f13432
+  data/studies/27-offload-break-even/plot.py: bfabd4aefac6549c6692f9d3d8592ef5e16ae6e75daa3ad3166751c1e0933393
+  data/studies/27-offload-break-even/summary.json: 0a494a4a40ceb26eb076f63e8f279a7f3278424480c5e09e249a0e7681911c7e
+source_check: >
+  Measured own-run timings in data/studies/27-offload-break-even/raw/run-*.csv
+  and raw/superseded-shared-wait/run-*.csv. Study manifest and chapter claim
+  hashes matched. Each file contains 96 cells with 31 sequential repetitions.
+  All current log medians and shuffled positions agree with the CSVs. Summed
+  sample times fit each host record with room for warmups and setup. The short
+  runs.jsonl times cover analysis only. Host records distinguish battery and
+  AC sessions and record Accelerate configuration but no achieved utilization.
+rerun:
+  command: >
+    In the scratch study mirror with book/_python and book/_styles copied,
+    run /Users/VJ/GitHub/Arch2/.venv/bin/python reproduce.py &&
+    /Users/VJ/GitHub/Arch2/.venv/bin/python plot.py
+  result: >
+    summary.json, medians.csv and the inspected chapter PNG matched byte for byte.
+    Independent scratch check.py reproduced every plotted median from n=16 to
+    3072 and agreed with the executed chapter cell. First wins were 512 to 768
+    resident and individually awaited, 768 to 1024 with copies and 256 batched.
+    For n up to 256 the median of pooled ratios was 15.411082399939312,
+    with individual ratios from 5.828036622826234 to 17.593066707736707.
+attempts:
+  - attack: Replace medians with means. Only run 1 crossed with copies at 768 by median. All crossed at 1024 by mean as disclosed.
+    outcome: survived
+  - attack: Recheck excluded AC runs. Collector at 67bd18af waits once. Resident first wins span 768 to 1024, batch stays at 256 and run 3 wins with copies at 768, loses at 1024 and wins again from 1536.
+    outcome: survived
+  - attack: Check for an unequal host workload or shared wait. Both batch arms face cpu_bmm and the current loop synchronizes after each of sixteen products.
+    outcome: survived
+  - attack: Identify a separately timed transfer supporting the surrounding prose claim that copy time grows with n.
+    outcome: broken
+negative_control: >
+  Constructed scratch control multiplied run 1 mps_bmm samples at 256 by ten.
+  Reanalysis moved only that run's first win to 384 in control/summary.json.
+limits: >
+  Retained measurements describe one machine and session on a discrete size grid.
+  No new hardware collection, processor ranking or discrete-link inference.
+findings:
+  - >
+    "Copy time grows with $n$ here" attributes a trend to an unmeasured component.
+    collect.py times input copies, multiplication, output copy and synchronization
+    together. Even subtraction can give a negative estimate. In raw/run-1.csv
+    at n=384 the measured copy-inclusive median is 0.0006704590051 s versus
+    0.0007310000365 s resident. The evidence supports growth in total time
+    with copies at large sizes. Separate transfer timing would be needed to
+    attribute that growth to copies.
+verdict: FAIL

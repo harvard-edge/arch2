@@ -33,7 +33,7 @@ PANELS = [
         [
             ("cpu_bmm", "Host CPU, batched", "o", COLORS["ink"]),
             ("mps_16_launch", "GPU, sixteen awaited launches", "^", COLORS["methods"]),
-            ("mps_bmm", "GPU, one launch", "s", COLORS["workload"]),
+            ("mps_bmm", "GPU, one batched call", "s", COLORS["workload"]),
         ],
     ),
 ]
