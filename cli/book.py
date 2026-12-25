@@ -6651,6 +6651,15 @@ CMOS_ABBREVIATIONS: dict[str, tuple[str, bool, str, str, str, str, bool]] = {
         r"Level\-2",
         True,
     ),
+    "LPDDR5": (
+        "low-power double data rate 5",
+        False,
+        "an",
+        "hardware",
+        "A JEDEC standard for low-power DRAM, used as main memory in phones and other mobile devices.",
+        r"low\-power\ double\ data\ rate\ 5",
+        False,
+    ),
     "MSHR": (
         "miss status holding register",
         False,

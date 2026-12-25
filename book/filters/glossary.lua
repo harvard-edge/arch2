@@ -80,6 +80,7 @@ local acronyms = {
   ["LEF"] = "Library Exchange Format: An ASCII data format describing standard cell and macro pin geometries, routing layers, and obstruction boundaries for automated place-and-route tools.",
   ["LLM"] = "large language model: A deep neural network trained on vast text or code corpora, capable of autoregressive token generation for natural language reasoning and code synthesis.",
   ["LP"] = "low-power: A foundry process node or silicon design methodology optimized for minimal active switching and subthreshold leakage power.",
+  ["LPDDR5"] = "low-power double data rate 5: A JEDEC standard for low-power DRAM, used as main memory in phones and other mobile devices.",
   ["LVS"] = "layout versus schematic: Verification confirming that drawn physical layout mask geometry matches the electrical connectivity of the synthesized netlist.",
   ["MCTS"] = "Monte Carlo tree search: A heuristic search algorithm for decision processes combining tree traversal with Monte Carlo rollouts to evaluate candidate actions.",
   ["MDP"] = "Markov decision process: A model of sequential decision-making with states, actions, transitions, and rewards, in which the current state and action determine the distribution of the next state and reward.",
