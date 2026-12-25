@@ -25,6 +25,7 @@ PER_CLASS = 25
 ORDERS = 2_000
 REPS = 10_000
 NONE = "No rule matched"
+NO_CLASS = "None of these"  # a labeler's answer when no class fits
 MEMORY = ("Memory controller and DRAM", "Coherence and on-die or socket fabric",
           "Caches, TLBs, and load-store ordering")
 LABELERS = ("labeler_a", "labeler_b")
@@ -135,27 +136,38 @@ def summary() -> None:
         strata.setdefault(r["rule_class"], []).append(r)
 
     def estimate(value) -> dict:
-        """Stratified estimate of a mean over all errata, with a bootstrap interval."""
+        """Stratified estimate of a mean over all errata, with a bootstrap interval.
+
+        Each class was sampled without replacement, so its resampled deviations are
+        rescaled by sqrt(k / (k - 1) * (1 - k / K)) for k drawn of K (Rao and Wu 1988).
+        A class drawn in full contributes no sampling error.
+        """
         rng = np.random.default_rng(SEED)
         point, boots = 0.0, np.zeros(REPS)
         for c, rs in strata.items():
             v = np.array([value(r) for r in rs], dtype=float)
             weight = counts[c] / n
             point += weight * v.mean()
-            boots += weight * (v[rng.integers(0, len(v), (REPS, len(v)))].mean(axis=1) if len(v) < counts[c] else v.mean())
+            k, size = len(v), counts[c]
+            boots += weight * v.mean()
+            if k < size:
+                scale = np.sqrt(k / (k - 1) * (1 - k / size))
+                boots += weight * scale * (v[rng.integers(0, k, (REPS, k))].mean(axis=1) - v.mean())
         return {"share": float(point), "ci95": [float(x) for x in np.percentile(boots, [2.5, 97.5])]}
 
     label = lambda who, r: labels[who][r["sample_id"]]["label"]  # noqa: E731
     arithmetic = lambda who, r: labels[who][r["sample_id"]]["arithmetic"] == "yes"  # noqa: E731
     a, b = ([label(w, r) for r in sample] for w in LABELERS)
+    kept = lambda who, r: label(who, r) == (NO_CLASS if r["rule_class"] == NONE else r["rule_class"])  # noqa: E731
     classes = {}
-    for c in [*names, "None of these"]:
+    for c in [*names, NO_CLASS]:
+        by_rule = NONE if c == NO_CLASS else c
         classes[c] = {
-            "rule_count": counts.get(c, 0), "rule_share": counts.get(c, 0) / n,
+            "rule_count": counts[by_rule], "rule_share": counts[by_rule] / n,
             "orders": orders["classes"].get(c),
             **{w: estimate(lambda r, w=w: label(w, r) == c) for w in LABELERS},
-            "sampled": len(strata.get(c, [])),
-            "sampled_kept_by": {w: sum(label(w, r) == c for r in strata.get(c, [])) for w in LABELERS},
+            "sampled": len(strata[by_rule]),
+            "sampled_kept_by": {w: sum(kept(w, r) for r in strata[by_rule]) for w in LABELERS},
         }
     out = {
         "errata": n, "documents": len(read("sources.csv")), "sampled": len(sample), "seed": SEED, "bootstrap_reps": REPS,
@@ -169,7 +181,7 @@ def summary() -> None:
         "orders_in_which_largest": orders["orders_in_which_largest"],
         "labelers_agree": estimate(lambda r: label(LABELERS[0], r) == label(LABELERS[1], r)),
         "labelers_agree_in_sample": sum(x == y for x, y in zip(a, b)), "kappa_in_sample": kappa(a, b),
-        "rule_kept_by": {w: estimate(lambda r, w=w: label(w, r) == r["rule_class"]) for w in LABELERS},
+        "rule_kept_by": {w: estimate(lambda r, w=w: kept(w, r)) for w in LABELERS},
         "classes": classes,
         "memory_system": {"rule_share": sum(counts[c] for c in MEMORY) / n, "orders": orders["memory_system"],
                           **{w: estimate(lambda r, w=w: label(w, r) in MEMORY) for w in LABELERS}},

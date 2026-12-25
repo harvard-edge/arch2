@@ -38,7 +38,7 @@ python3 -m venv .venv-ast
 # 2. Redraw the figure, both where the study keeps it and where the book reads it.
 .venv-ast/bin/python data/studies/02-ast-complexity-cliff/plot_ast_complexity_measured.py
 .venv-ast/bin/python data/studies/02-ast-complexity-cliff/plot_ast_complexity_measured.py \
-    --output-base book/contents/chapters/04-representations/images/fig-ch04-ast-complexity-cliff
+    --output-base book/contents/chapters/10-evaluation/images/fig-ch04-ast-complexity-cliff
 ```
 
 Step 1 prints the per-corpus module counts as it goes. They are fixed by the
@@ -181,3 +181,12 @@ citing it.
 - The reference share counts uniquely defined children, so it understates
   reference. BlackParrot's `bsg_` children sit outside the pinned repository, which
   makes its depth a lower estimate.
+
+## Clocks and bus interfaces in the benchmark files
+
+`scan_benchmark_clocks.py CHECKOUTS` checks the 206 benchmark reference files against the hashes
+in `hardware_ast_complexity_measured.csv` and writes `benchmark_clock_scan.csv`, with the
+edge-triggered signals and any AXI, AHB, APB, Wishbone, I2C, or SPI signal names in each file.
+In 46 files more than one signal triggers an edge. Read one by one, the second signal is a reset in
+44 of them. The other two are RTLLM's `asyn_fifo` (`wclk`, `rclk`) and `synchronizer` (`clk_a`,
+`clk_b`). No file contains one of the bus names. A bus built with other names would be missed.

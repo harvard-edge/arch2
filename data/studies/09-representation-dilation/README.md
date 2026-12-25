@@ -284,15 +284,14 @@ Attempts before the first logged run, `20261102T123025Z`, have no logs. That
 includes the earlier runs named below, so how many attempts were made, and what
 they produced, cannot be established.
 
-Run records from dirty checkouts do not pin an exact code snapshot. The runs through
-`20261102T141023Z` have `dirty: true` and carry no code hashes. Later records carry
-`code_hashes` and `file_hashes_after`, which identify the scripts and outputs of that run. Each such record names the last commit
-(`452495e09c44`) but not the uncommitted code that ran, and it hashes only the
-outputs that changed, not the scripts or inputs. The file hashes that a run writes
-can be compared with a rerun, but the record cannot show which code produced them.
-These runs also used a scratch virtual environment, not one built from
-`requirements.txt`: it holds numpy 2.5.4 where the file pins 2.5.3, on Python
-3.14.4.
+Every logged run was made with uncommitted changes in the repository, and none records the
+hashes of its inputs. The four runs through `20261102T134827Z` do not hash their scripts either,
+so their records cannot show which code produced their outputs. The three later runs record
+`code_hashes`. Only the last two also record `file_hashes_after`, the hashes of the study's files
+after the run.
+
+The runs through `20261102T141023Z` used a scratch virtual environment, not one built from
+`requirements.txt`. It holds numpy 2.5.4 where the file pins 2.5.3, on Python 3.14.4.
 
 ## Determinism check
 

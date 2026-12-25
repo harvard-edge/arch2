@@ -36,3 +36,7 @@ The IDs are not reused.
 
 ## Passages moved between chapters, 2026-12-24
 
+
+## Errata study replaced, 2026-12-24
+
+- CLM-11-013, CLM-11-027, CLM-11-029, CLM-11-053, CLM-11-019, CLM-11-024, CLM-11-054, CLM-11-056, CLM-11-059, CLM-11-017, CLM-11-018, CLM-11-020, CLM-11-021, CLM-11-022, CLM-11-048, CLM-11-052, CLM-11-058, retired. They described study 01, which failed its audit. Study 33 replaces it, with new claims here and in `10-evaluation`. IDs are not reused.

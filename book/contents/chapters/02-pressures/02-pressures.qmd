@@ -395,7 +395,7 @@ where $t_{\mathrm{comm}}$ is the added, nonoverlapped time for launching work, t
 
 How strongly this bound limits a design depends on the workload. Under Gustafson's law, a system can increase its parallel work as more processors become available. For example, a training study might use a larger model or dataset [@Gustafson1988AmdahlLaw]. A latency-critical mobile extended-reality (XR) pipeline instead has fixed per-frame work and a deadline. Dispatch and synchronization consume time that extra arithmetic units cannot recover.
 
-The LogCA accelerator model separates the costs hidden inside that overhead term [@AltafWood2017LogCA]. Each invocation carries a fixed cost, while the cost of transferring data grows with the work. For a simple offload with no overlap, completion time is the sum of invocation time, accelerator execution time, and transfer time. Offloading helps only when that sum is smaller than execution time on an optimized host.
+The LogCA accelerator model separates the costs hidden inside that overhead term [@AltafWood2017LogCA]. In the form we use here, each invocation carries a fixed cost, while the cost of transferring data grows with the work. For a simple offload with no overlap, completion time is the sum of invocation time, accelerator execution time, and transfer time. Offloading helps only when that sum is smaller than execution time on an optimized host.
 
 Consider a neural processing unit (NPU) invoked separately for each small layer of a neural network. Command preparation, queue submission, and synchronization can consume much of the elapsed time even when the matrix arithmetic finishes quickly. Fusing layers or batching requests places more useful work behind each launch and can move the workload beyond its break-even payload size. But batching alone cannot remove a transfer cost that grows in proportion to the arithmetic. If moving each additional operation's data takes at least as much time as offloading saves on that operation, no larger payload makes the nonoverlapped offload profitable. The design needs fewer transferred bytes, more link bandwidth, or effective overlap.
 
@@ -403,83 +403,66 @@ These remedies cross different boundaries. A compiler may retain intermediate te
 
 ```{python}
 #| echo: false
-# Crossovers from the retained sweep: data/studies/27-offload-break-even/summary.json
-import csv as _csv2ob
+# Break-even sizes from data/studies/35-offload-repeat, with study 34 beside them.
 import json as _json2ob
 from pathlib import Path as _Path2ob
-from statistics import median as _med2ob
 import _python.plots as _ap2ob
 
-_ob = _json2ob.loads(
-    (_Path2ob(_ap2ob.__file__).resolve().parents[2] / "data" / "studies" / "27-offload-break-even" / "summary.json").read_text(encoding="utf-8")
-)
-_ob_x = _ob["crossovers"]
-_ob_sizes = _ob["sizes"]
+def _ob_load(study):
+    root = _Path2ob(_ap2ob.__file__).resolve().parents[2]
+    return _json2ob.loads((root / "data" / "studies" / study / "summary.json").read_text(encoding="utf-8"))
 
-def _ob_range(arm):
-    runs = _ob_x[arm]["per_run_n"]
-    return f"{min(runs):,}" if min(runs) == max(runs) else f"{min(runs):,} and {max(runs):,}"
+def _ob_ends(sizes):
+    return f"{min(sizes):,} to {max(sizes):,}"
 
-ob_res = _ob_range("mps_resident")
-ob_copy = _ob_range("mps_copy")
-ob_sixteen = _ob_range("mps_16_launch")
-ob_one = _ob_range("mps_bmm")
-ob_runs = len(_ob_x["mps_bmm"]["per_run_n"])
-assert _ob_x["mps_bmm"]["stable_across_runs"]
-_ob_ratio = sorted(_ob["sixteen_launch_over_one_launch_ratio_n_le_256"]["per_n_pooled"].values())
-ob_launch_ratio = f"{_ob_ratio[len(_ob_ratio) // 2]:.0f}"
-_ob_ratio_runs = [v for run in _ob["sixteen_launch_over_one_launch_ratio_n_le_256"]["per_run"].values() for v in run["per_n"].values()]
-ob_launch_lo = f"{min(_ob_ratio_runs):.0f}"
-ob_launch_hi = f"{max(_ob_ratio_runs):.0f}"
+_ob = _ob_load("35-offload-repeat")
+_ob_first = _ob["first_lead_by_median"]
+_ob_words = ["no", "one", "two", "three", "four", "five"]
+ob_runs = _ob_words[len(_ob_first["mps_bmm"])]
+ob_res = _ob_ends(_ob_first["mps_resident"])
+ob_copy = _ob_ends(_ob_first["mps_copy"])
+ob_sixteen = _ob_ends(_ob_first["mps_16_launch"])
+ob_one_low, ob_one = (f"{n:,}" for n in sorted(set(_ob_first["mps_bmm"])))
+ob_one_runs = _ob_words[_ob_first["mps_bmm"].count(max(_ob_first["mps_bmm"]))]
 
-# Earlier retained runs: AC power, older PyTorch, excluded from summary.json and the figure.
-def _ob_old_ahead(path, arm, base):
-    times = {}
-    with open(path, encoding="utf-8") as fh:
-        for row in _csv2ob.DictReader(fh):
-            times.setdefault((row["arm"], int(row["n"])), []).append(float(row["seconds"]))
-    sizes = sorted({n for _, n in times})
-    return [n for n in sizes if _med2ob(times[(arm, n)]) < _med2ob(times[(base, n)])]
+# The text says that every GPU series stays ahead, and that batching and avoiding copies helped in every run.
+assert all(run["stays"] for arm in _ob["leads"]["median"].values() for run in arm.values())
+assert _ob["batched_leads_at_a_smaller_size_in_every_run"] and _ob_first["mps_bmm"].count(min(_ob_first["mps_bmm"])) == 1
+assert all(r < c for r, c in zip(_ob_first["mps_resident"], _ob_first["mps_copy"]))
 
-_ob_old_files = sorted((_Path2ob(_ap2ob.__file__).resolve().parents[2] / "data" / "studies" / "27-offload-break-even" / "raw" / "superseded-shared-wait").glob("run-*.csv"))
-assert len(_ob_old_files) == 3
-_ob_old_res = [_ob_old_ahead(f, "mps_resident", "cpu_single")[0] for f in _ob_old_files]
-_ob_old_one = {_ob_old_ahead(f, "mps_bmm", "cpu_bmm")[0] for f in _ob_old_files}
-assert _ob_old_one == set(_ob_x["mps_bmm"]["per_run_n"])
-ob_old_res = f"{min(_ob_old_res):,} and {max(_ob_old_res):,}"
-_ob_old_gap = [a for a in (_ob_old_ahead(f, "mps_copy", "cpu_single") for f in _ob_old_files) if a[1] != _ob_sizes[_ob_sizes.index(a[0]) + 1]]
-assert len(_ob_old_gap) == 1
-ob_gap_lead = f"{_ob_old_gap[0][0]:,}"
-ob_gap_back = f"{_ob_sizes[_ob_sizes.index(_ob_old_gap[0][0]) + 1]:,}"
-ob_gap_again = f"{_ob_old_gap[0][1]:,}"
+_ob_ratio = _ob["sixteen_calls_over_one_batched_call_up_to_256"]
+ob_launch_ratio = f"{_ob_ratio['median_over_sizes_of_the_ratio_of_pooled_medians']:.0f}"
+ob_launch_lo = f"{_ob_ratio['lowest_single_run_and_size']:.0f}"
+ob_launch_hi = f"{_ob_ratio['highest_single_run_and_size']:.0f}"
 
-# Copy crossover by mean time, from the raw runs behind summary.json.
-def _ob_mean_crossover(path, arm, base):
-    times = {}
-    with open(path, encoding="utf-8") as fh:
-        for row in _csv2ob.DictReader(fh):
-            times.setdefault((row["arm"], int(row["n"])), []).append(float(row["seconds"]))
-    mean = lambda a, n: sum(times[(a, n)]) / len(times[(a, n)])
-    return next(n for n in _ob_sizes if mean(arm, n) < mean(base, n))
+# With means in place of medians, batching still helps in every run.
+_ob_mean = {arm: [run["first"] for run in runs.values()] for arm, runs in _ob["leads"]["mean"].items()}
+ob_mean_moved = _ob_words[sum(m != f for arm in _ob_first for m, f in zip(_ob_mean[arm], _ob_first[arm]))]
+ob_mean_all = f"{sum(len(sizes) for sizes in _ob_first.values())}"
+assert all(b < s for b, s in zip(_ob_mean["mps_bmm"], _ob_mean["mps_16_launch"]))
 
-_ob_copy_n = _ob_x["mps_copy"]["per_run_n"]
-_ob_raw = _Path2ob(_ap2ob.__file__).resolve().parents[2] / "data" / "studies" / "27-offload-break-even" / "raw"
-_ob_copy_mean = {_ob_mean_crossover(_ob_raw / f"run-{r}.csv", "mps_copy", "cpu_single") for r in _ob_x["mps_copy"]["per_run"]}
-assert len(_ob_copy_mean) == 1
-ob_copy_low = f"{min(_ob_copy_n):,}"
-ob_copy_low_runs = _ob_copy_n.count(min(_ob_copy_n))
-ob_copy_mean = f"{min(_ob_copy_mean):,}"
+# Study 34, the first planned set of runs.
+_ob_prior_study = _ob_load("34-offload-planned")
+_ob_prior = _ob_prior_study["first_lead_by_median"]
+assert _ob_prior_study["batched_leads_at_a_smaller_size_in_every_run"] and len(set(_ob_prior["mps_bmm"])) == 1
+ob_prior_one = f"{_ob_prior['mps_bmm'][0]:,}"
+ob_prior_sixteen = _ob_ends(_ob_prior["mps_16_launch"])
+ob_prior_res = _ob_ends(_ob_prior["mps_resident"])
+ob_prior_copy = _ob_ends(_ob_prior["mps_copy"])
+ob_prior_res_lower = _ob_words[sum(r < c for r, c in zip(_ob_prior["mps_resident"], _ob_prior["mps_copy"]))]
 ```
 
-Our sweep on one Apple silicon laptop timed 32-bit floating-point matrix products on the CPU through its vendor library and on the integrated GPU through PyTorch. The sweep does not rank the two processors, because we did not establish how fully the host used its cores. The GPU overtook the host only once the matrices were large enough, and the size at which it did so depended on how the work was launched and whether operands were copied (@fig-ch02-offload-break-even). Across `{python} ob_runs` consecutive runs in one session, a single $n \times n$ product first beat the host at $n$ between `{python} ob_res` with its operands already on the GPU and between `{python} ob_copy` with copies in and out. Batching lowered the break-even. Sixteen products beat the host at $n$ between `{python} ob_sixteen` when the program waited for each launch, and at `{python} ob_one` as one batched call.
+We timed 32-bit floating-point matrix products through PyTorch on one Apple silicon laptop. They ran on the CPU, using a build linked to Apple's Accelerate library, and on the integrated GPU. The sweep does not rank the two processors, because the host process used at most about one core's worth of processor time and we did not try to make it use more. The GPU overtook the host only once the matrices were large enough, and the size at which it did so depended on how the program called PyTorch and whether operands were copied (@fig-ch02-offload-break-even). We take the break-even size to be the smallest tested $n$ at which the GPU's median time fell below the host's, so it is a point on our grid of sizes, and the times may cross at a smaller $n$. Across `{python} ob_runs` consecutive runs in one session, a single $n \times n$ product first beat the host at sizes from `{python} ob_res` with its operands already on the GPU and from `{python} ob_copy` with copies in and out. Beyond its break-even size, the GPU stayed ahead at every larger size we tested. For a single product, the program called `torch.matmul` on both the CPU and the GPU. In the resident case, it placed both inputs on the GPU before timing began. In the copy case, it copied both inputs to the GPU and the result back to the CPU during timing. In both cases, it synchronized the GPU before ending the measurement.
 
-![**GPU time is nearly flat for small matrices, and batching lowers the break-even size.** Median time for 32-bit floating-point matrix products on an Apple M5 Max on battery power, in `{python} ob_runs` consecutive runs drawn as separate lines: (a) one product on the host CPU and on the GPU, with operands resident or copied in and out; (b) sixteen products on the host and on the GPU, waiting for each launch or issued as one batched call. CPU and GPU share memory here, so the copies do not cross a discrete link. Crossovers describe this one session and machine.](images/fig-ch02-offload-break-even){#fig-ch02-offload-break-even width="100%" fig-alt="Two-panel log-log line chart of median time against matrix dimension from 16 to 3072, with five lines per series for five runs. In both panels the host CPU rises steadily from about a microsecond or tens of microseconds, while GPU series stay flat near 0.2 to 0.6 milliseconds, or near 3 milliseconds for sixteen awaited launches, and then rise, crossing below the host between dimensions of about 256 and 1024."}
+For sixteen products, the host used one `torch.bmm` call. Both GPU tests used resident inputs. The program either called `torch.matmul` separately for each product and synchronized after each call or called `torch.bmm` once and synchronized afterward. The separate calls first beat the host at sizes from `{python} ob_sixteen`. The batched call did so at `{python} ob_one` in `{python} ob_one_runs` runs and at `{python} ob_one_low` in the other. Its break-even size was the smaller one in every run, so batching lowered the break-even size.
 
-The GPU's flat floor at small sizes is consistent with the fixed invocation cost that LogCA isolates, although our timings also include output allocation and synchronization. Only enough work behind each launch can repay that cost. At small sizes, which we take as $n \le 256$, waiting on sixteen launches costs about `{python} ob_launch_ratio` times as much as one batched call in the pooled medians, and between `{python} ob_launch_lo` and `{python} ob_launch_hi` times at individual sizes within a run. Batching and avoiding copies both helped in this sweep, though we did not test fusion or a cheaper submission path.
+![**The GPU overtakes the host only at larger matrix sizes, and batching lowers the size at which it does.** Median elapsed time in each of `{python} ob_runs` consecutive runs, drawn as separate lines, for 32-bit floating-point matrix products on an Apple M5 Max on external power: (a) one product, with GPU operands resident or copied in and out; (b) sixteen products in one batched call on the host and, on the GPU, in one batched call or in sixteen separate calls with a wait after each. GPU times include the host's work to issue each call and wait for it. CPU and GPU share memory, so the copies do not cross a discrete link. These are results from one session on one machine.](images/fig-ch02-offload-break-even){#fig-ch02-offload-break-even width="100%" fig-alt="Two-panel log-log line chart of median time against matrix dimension from 16 to 3072, with five lines per series for five runs. The host CPU starts near 1 microsecond for one product and near 13 microseconds for sixteen, rises less than twofold up to dimension 64, and then climbs steeply. Up to dimension 256, the GPU series change much less, staying between about 0.13 and 0.56 milliseconds, or between about 2.2 and 3.1 milliseconds for sixteen separate calls with a wait after each. Beyond 256 they rise overall, with declines between some adjacent sizes, and each is first faster than the host at a tested dimension from 192 to 1536."}
 
-None of these numbers is a design constant. A study meant to decide whether to offload would first need a host shown to use its cores well, and a stronger baseline would likely push these crossovers to larger $n$.[^fn-offload-spread-c02] We also left untested the case in which no payload size reaches break-even. The amount of data to copy grows with $n$ here, but a dense product moves on the order of $n^2$ values for $n^3$ operations. As the matrix grows, the arithmetic therefore outgrows the transfers, and a discrete link would not change that scaling. A workload can fail to break even at any size when its transfers grow as fast as its arithmetic, or when the accelerator never sustains more arithmetic throughput than the optimized host.
+GPU time changes much less than host time at small sizes, which is consistent with a fixed invocation cost of the kind LogCA isolates. Our timings also include output allocation and synchronization, so we cannot tell how much time invocation took. Each call must save enough execution time to cover the overhead of offloading the work. We compared the two GPU versions of the sixteen products at small sizes, which we take as $n \le 256$. When we pool the runs at each size and take the median over those sizes, sixteen separate calls with a wait after each took about `{python} ob_launch_ratio` times as long as one batched call. Across single runs and sizes, the ratio ranged from `{python} ob_launch_lo` to `{python} ob_launch_hi`. The two versions also use different PyTorch operations and allocate their outputs differently, so this ratio is not the cost of waiting alone. Batching and avoiding the copies each saved time at every size we timed, and each lowered the break-even size in every run. We did not test fusion or a cheaper submission path.
 
-[^fn-offload-spread-c02]: **Spread across runs**: The batched-call crossover held across these runs, whereas the others moved by a full step of the size grid, a shift that one run cannot reveal. That step measures spread within this session, not the full range of the resident and copy crossovers. The lower end of the copy range also depends on the statistic, because `{python} ob_copy_low_runs` of the `{python} ob_runs` runs crosses at `{python} ob_copy_low` by median time, whereas comparing mean times puts all of them at `{python} ob_copy_mean`. We set aside three earlier runs on the same machine, on AC power with an older PyTorch release, because their sixteen-launch arm waited only once. With resident operands, they crossed at `{python} ob_old_res`. With copies, one of them led the host at `{python} ob_gap_lead`, fell behind at `{python} ob_gap_back`, and led again from `{python} ob_gap_again`. The batched-call crossover stayed at `{python} ob_one` in those runs as well.
+None of these numbers is a design constant. A study meant to decide whether to offload would first need a host shown to use its cores well, and a stronger baseline would likely push these crossovers to larger $n$ or remove them.[^fn-offload-spread-c02] We also left untested the case in which no payload size reaches break-even. The amount of data to copy grows with $n$ here, but a dense product moves on the order of $n^2$ values for $n^3$ operations. As the matrix grows, the arithmetic therefore outgrows the transfers, and a discrete link would not change that scaling. A workload can fail to break even at any size when its transfers grow as fast as its arithmetic and cost more time than the accelerator saves, or when the accelerator never sustains more arithmetic throughput than the optimized host.
+
+[^fn-offload-spread-c02]: **Spread across runs**: Every break-even size moved by at least one step of the size grid between runs, a shift that one run cannot reveal. That movement measures spread within this session, not the full range of break-even sizes. Comparing mean times instead of medians changes `{python} ob_mean_moved` of the `{python} ob_mean_all` break-even sizes, and batching still lowers the size in every run. We fixed the method and the analysis before these runs. They repeat an earlier planned set, because we had not kept to every rule of its plan. In that set, the batched call broke even at `{python} ob_prior_one` in every run and the separate calls in the range `{python} ob_prior_sixteen`. Single products broke even in the range `{python} ob_prior_res` with resident operands and `{python} ob_prior_copy` with copies, and avoiding the copies lowered the size in `{python} ob_prior_res_lower` of `{python} ob_runs` runs. A still earlier study failed its audit in part because its records do not show which version of the timing script ran.
 
 The speedup of a matrix-multiply unit alone therefore says little about the speedup of the system that contains it. Invocation and transfer costs can outweigh the time saved, and a gain measured against scalar code can disappear against an optimized host. The team should compare the complete offload with optimized host execution and then test whether fusion, batching, local reuse, or a cheaper submission path changes the result. If feasible changes still leave the offload below break-even, the work should stay on the host.
 
@@ -763,14 +746,14 @@ In practice, architects therefore eliminate illegal configurations, screen the r
 | **Architecture task** | **What the source reports** | **Why candidate count is not enough** |
 | :--- | :--- | :--- |
 | DNN accelerator mapping | Timeloop enumerates loop permutations, factorization choices, and level-bypass alternatives [@ParasharEtAl2019Timeloop]. | Mapping is itself a combinatorial problem; architecture evaluation depends on the mapper and its constraints. |
-| DNN accelerator DSE | MAESTRO, an analytical cost model for estimating DNN dataflow performance, reports 480M candidates, 2.5M valid designs, and 0.17M designs/s [@KwonEtAl2019MAESTRO]. | Pruning rules determine which candidates are evaluated and which are never seen. |
+| DNN accelerator DSE | Four concurrent searches using MAESTRO, an analytical cost model for DNN dataflows, finished within 24 minutes [@KwonEtAl2019MAESTRO]. | Pruning rules determine which candidates are evaluated and which are never seen. |
 | TPU block floorplanning | AlphaChip uses reinforcement learning to generate macro placements [@MirhoseiniEtAl2021GraphPlacement]. | Reported gains depend on the cases, baselines, compute budgets, and downstream checks; a reproduction, the authors' reply, and an updated assessment still dispute whether the baselines were matched [@ChengEtAl2023MacroPlacement; @GoldieEtAl2024ThatChipHasSailed; @ChengEtAl2026UpdatedAssessment]. |
 | Tensor-program tuning | AutoTVM, a machine learning–based tensor program optimizer, describes tensor-operator search spaces on the order of billions of possible implementations for a single GPU operator [@ChenEtAl2018AutoTVM]. | Compiler schedules create a hardware-dependent search problem of their own. |
 : **Large search spaces place different demands on evaluation.** The four tasks differ in candidate scale, validity constraints, feedback cost, and evidence requirements. {#tbl-design-loop-scale-anchors tbl-colwidths="[24,38,38]"}
 
 \FloatBarrier
 
-MAESTRO shows why a large candidate count does not by itself call for a learned search method. Its analytical model evaluates dataflow choices quickly, although its rankings still depend on the workload and the physical effects the model represents. Macro placement runs into a different limit, because proposing coordinates does not show that the resulting floorplan can be routed or meet timing.
+MAESTRO shows why a large candidate count does not by itself call for a learned search method. The authors used MAESTRO to evaluate dataflow choices and skipped entire regions of the search space when even the minimum area or power exceeded the corresponding limit. The rankings still depend on the workload and the physical effects the analytical model represents. Macro placement runs into a different limit, because proposing coordinates does not show that the resulting floorplan can be routed or meet timing.
 
 How far a team can search therefore depends on how much work each candidate requires before it can inform a decision. Fast screening may make a broad search affordable, yet it cannot supply every fact about the finalists.
 
@@ -1078,21 +1061,21 @@ A design study encounters these pressures together. A different memory organizat
 
 ### Diagnosing the Work That Limits Progress
 
-In the prospective Lighthouse study of a mobile XR subsystem's cache, the limiting work is easy to name. An analytical memory model has been used to compare three cache sizes at 22\ nm, but the target is a 3\ nm-class process, and the team still lacks a suitable memory model for it (@sec-architecture-environments-tool-interfaces). That comparison does not establish how the cache sizes rank at the target process. Further screening or sensitivity analysis could narrow the choice, but the team still needs a suitable target-process model to justify its final physical comparison. AI assistance cannot stand in for the missing model, so this bottleneck alone gives no reason to adopt an AI-native design system.
+In the first step of the Lighthouse study, which compares three caches for a mobile XR subsystem (@sec-cache-capacity-comparison), the limiting work is easy to name. An analytical memory model has been used to compare three cache sizes at 22\ nm, but the target is a 3\ nm-class process, and the team still lacks a suitable memory model for it (@sec-architecture-environments-tool-interfaces). That comparison does not establish how the cache sizes rank at the target process. Further screening or sensitivity analysis could narrow the choice, but the team still needs a suitable target-process model to justify its final physical comparison. AI assistance cannot stand in for the missing model, so this bottleneck alone gives no reason to adopt an AI-native design system.
 
 Other projects take more work to diagnose. Start with the decisions the project has not yet made and ask what each one is waiting for. A team may be waiting for a workload trace, a characterized memory macro, an executable compiler path, or a verification engineer to diagnose a failure. Queue ages and lengths reveal where work accumulates. For repeated runs, distinguish required checks from time lost to changed inputs or mistaken configurations.
 
-In a constructed example, a cache decision awaits a simulation result and an engineer's clarification of the memory interface. The simulation shares a long queue with unrelated regressions, but the team expects its result before the clarification, which has no visible queue. An extra simulation slot would leave the decision date unchanged. An earlier clarification would advance the decision until the simulation became the last prerequisite to finish. The team can test each proposed remedy by comparing the expected completion dates of all prerequisites with and without it.
+In a constructed example, a cache decision awaits a simulation result and an engineer's clarification of the memory interface. The simulation shares a long queue with unrelated regressions, but the team expects its result before the clarification, which has no visible queue. An extra simulation slot would leave the decision date unchanged. An earlier clarification would advance the decision until the simulation became the last prerequisite to finish. If the remaining work stays fixed, the team can test each proposed remedy by comparing the expected completion dates of all prerequisites with and without it. If the clarification changes the memory interface, the team may have to discard the first result and repeat the simulation. The team should then compare the expected time to the decision with and without the remedy, accounting for the likelihood of a rerun and how long it would take.
  Industry trends help explain why these pressures arise, but only the project's own work can establish which one currently matters.
 
 The MAESTRO example in @tbl-design-loop-scale-anchors suggests why a fast search may have little value when the work around it is incomplete. An analytical model of that kind can score many mappings cheaply, yet changed layer shapes can make the winner irrelevant to deployment, and physical or verification checks may reject it later. Improving workload inputs or checking selected candidates can help more than accelerating an already inexpensive analytical step.
 
 Likewise, a simulator run against an outdated workload or misconfigured memory model occupies a compute slot without answering the architecture question. Correcting those inputs increases useful evaluation throughput even when the simulator runs no faster. In another project, the inputs may be sound, but every candidate allowed by the hardware template may miss the target. Even a full Layer 2 search of that template (@sec-three-operational-layers) cannot yield a feasible design; the architect has to reconsider the organization or the requirements.
 
-When viable proposals are flowing, evaluation and review capacity limit how much work can finish. A backlog grows at a stage whenever more work enters than completes over the same interval (@fig-scissors-gap). Candidate counts alone hide this imbalance because some candidates pass a quick check while others require long simulations or new verification effort.
+When viable proposals are flowing, evaluation and review capacity limit how much work can finish. The backlog at a stage includes all admitted work that remains unfinished, whether it is waiting or in progress. It grows whenever more work enters than finishes over the same interval (@fig-scissors-gap). Candidate counts alone hide this imbalance because some candidates pass a quick check while others require long simulations or new verification effort.
 
 <!-- arch2-allow: figure-placement-override The print-size workflow needs flexible placement beside the conditional backlog discussion. -->
-![**Backlog depends on admitted work and completed checks.** This unscaled flow diagram separates proposal generation, admission, evaluation, and review. Waiting work grows at a stage when admissions exceed completions over the same interval. Admission and staged screening control how much generated work reaches the limited resources. The diagram specifies no measured rates or trend with architectural scope.](images/fig-scissors-gap){#fig-scissors-gap width="100%" fig-pos="!htbp" fig-alt="Unscaled flow diagram connecting proposal generation, admission, evaluation, and review to a completed decision. Waiting work is distinguished from completed checks; admission and screening determine which proposals enter the checking loop."}
+![**Backlog depends on admitted work and completed checks.** This unscaled flow diagram separates proposal generation, admission, evaluation, and review. Unfinished work grows at a stage when admissions exceed completions over the same interval. Admission and staged screening control how much generated work reaches the limited resources. The diagram specifies no measured rates or trend with architectural scope.](images/fig-scissors-gap){#fig-scissors-gap width="100%" fig-pos="!htbp" fig-alt="Unscaled flow diagram connecting proposal generation, admission, evaluation, and review to a completed decision. Unfinished work, waiting or in progress, is distinguished from completed checks; admission and screening determine which proposals enter the checking loop."}
 
 Generating a proposal does not commit the team to checking it. The team can improve screening so fewer unpromising candidates reach the scarce tools, add capacity at the limiting stage, or reduce work per check without weakening what the decision requires. A faster generator helps only if the added proposals improve the available choices enough to justify their downstream cost.
 
@@ -1101,9 +1084,9 @@ The imbalance reaches beyond any one project. As tools make larger designs possi
 ::: {.callout-law title="The Jevons Paradox of Automated Generation"}
 **The classical principle:** Greater efficiency can encourage increased consumption that outstrips the initial savings, a rebound effect Jevons documented for coal consumption [@Jevons1865CoalQuestion].
 
-**What goes wrong:** When cheaper RTL generation leads a team to submit more candidates to simulation and physical implementation checks, demand for compute clusters and EDA licenses rises. The team still saves effort in drafting RTL, yet the extra simulation, implementation, and review can outweigh that saving. The study may then consume more resources overall.
+**What goes wrong:** Cheaper RTL generation may lead a team to submit more candidates for simulation and physical implementation checks. Whether teams do so is an empirical question that we have yet to measure. If each candidate still requires the same tool time, those extra submissions increase demand for compute clusters and EDA licenses. The team still saves effort in drafting RTL, yet the extra simulation, implementation, and review can outweigh that saving. The study may then consume more resources overall.
 
-**What to do instead:** Measure the total effort behind the architectural result, including the work that follows each draft (@sec-law-jevons-paradox in @sec-appendix-b-laws-paradoxes).
+**What to do instead:** Measure the total effort behind the architectural result, including the work that follows each draft (@sec-law-jevons-paradox in @sec-appendix-b-laws-paradoxes). The team can then estimate how many proposals its tools can sustain (@sec-sample-efficiency-under-expensive-feedback).
 :::
 
 ### Matching Assistance to Limiting Work {#sec-where-ai-assistance-targets-design-pressures}
@@ -1135,7 +1118,7 @@ The reports dated in @fig-microprocessor-trends describe early applications of A
 
 Setup and checking costs depend on the method. A team may need expensive simulations to train a *surrogate*, a learned model that predicts what a slower tool would report. Generated artifacts require verification, while tool-using systems consume compute time, licenses, and human review. When representative data are unavailable, an independent check is missing, or a conventional method already solves the limiting task within budget, the argument for adding AI is weak. When the requirements themselves are infeasible, reformulating the question or stopping the search is the appropriate outcome.
 
-The team still decides which design choices the workflow may revisit. The operational layers in @sec-three-operational-layers differ in the scope of those choices. Adding a pipeline stage to meet timing, for example, changes the cycle behavior, so the team must reassess the changed behavior and may need to rerun simulations or add tests. Point tools can speed each of those checks and still leave engineers to work out which ones to repeat. When that coordination delays the decision, an AI-native design system may be worth considering, provided that it improves the result or lowers total cost compared with a conventional workflow using the same tools. Such a system must link each hardware choice to the software path that exercises it, the feedback the tools return, and the checks that support the decision, and it must keep all four coherent as the study changes. New abstractions may help it do so (@sec-architecture-20-ontology).
+The team still decides which design choices the workflow may revisit. The operational layers in @sec-three-operational-layers differ in the scope of those choices. Adding a pipeline stage to meet timing, for example, changes the cycle behavior, so the team must reassess the changed behavior and may need to rerun simulations or add tests. Point tools can speed each of those checks. A conventional workflow can rerun the checks that the team has recorded as depending on the changed block. Engineers still have to identify other checks to repeat. In this constructed example, a neighboring block may expect a response in the original number of cycles even though the team never recorded that assumption. When that coordination delays the decision, an AI-native design system may be worth considering, provided that it improves the result or lowers total cost compared with a conventional workflow using the same tools. Such a system must link each hardware choice to the software path that exercises it, the feedback the tools return, and the checks that support the decision, and it must keep all four coherent as the study changes. New abstractions may help it do so (@sec-architecture-20-ontology).
 
 \FloatBarrier
 

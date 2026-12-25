@@ -68,4 +68,11 @@ A fresh auditor then recomputes the main results from the saved files without th
 
 ## Changes after this plan was committed
 
-None.
+All of these were made on 2026-12-24, after the results were known. An independent audit failed the first version of the figure and found items 1, 3, and 4 and the missing digit in item 2. No label was requested again.
+
+1. **Intervals.** The plan called for stratified resamples and did not say how they would treat a sample drawn without replacement. The first version resampled as if each class were very large. The resampled deviations in each class are now multiplied by sqrt((k / (k - 1)) (1 - k / K)), where k errata were drawn from a class of K. This is the rescaling bootstrap of Rao and Wu (1988) for sampling without replacement.
+2. **Extraction.** The scraper now keeps a number that stands alone inside a statement (SKX90) and drops a reprinted title that is split by a hyphen in another font (ARL070). The section above says that the extracted text was right in 27 of the 28 statements we read. That was wrong. ARL070 carried a fragment of its own title. Neither erratum is in the sample. `text_decisions.csv` now records each decision.
+3. **Unassigned errata.** When a model answers "None of these" for an erratum that matched no rule, the two now count as the same answer. The first version counted them as different.
+4. **Last row of the chart.** Its tick, count, and sample size now come from the errata that matched no rule. The first version stored zeros and the plot replaced one of them.
+5. **Text check.** The counts under "Extraction" describe the first version of the extracted text. After the two corrections in item 2, the two readers agree on 1,753 of 1,780 statements, and `text_decisions.csv` records a decision for the other 27. "Letter for letter" there means that the letters and digits match once spacing and punctuation are removed.
+6. **Logging.** `run_study.py` did not log every attempt, as "Runs" says it would. The first text check and one Gemini request that failed for lack of quota ran outside the log. Neither returned a label.

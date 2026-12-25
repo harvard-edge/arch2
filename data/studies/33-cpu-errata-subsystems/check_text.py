@@ -10,6 +10,9 @@ with one row per erratum:
     same      the two readers agree on every letter and digit
     differs   they do not; both lengths and the first difference are recorded
     not_found the second reader's text has no entry in the expected form
+
+Every statement that is not "same" is then looked up in the text of its own page, in the
+order the PDF stores it (pdftotext -raw). text_decisions.csv records the page and decision.
 """
 from __future__ import annotations
 
@@ -50,6 +53,30 @@ def second_reader(vendor: str, pdf: Path) -> str:
     return "\n".join(line for line in text.splitlines() if not FURNITURE.match(line))
 
 
+# Decided by reading the page, because the page text does not contain the statement as one run.
+READ = {("Broadwell-EP", "BDF12"): ("16", "accepted", "The page prints the title a second time as the first line of the "
+                                    "Problem field, and the statement keeps it.")}
+
+
+def decisions(rows: list[dict], texts: dict[tuple[str, str], str]) -> list[dict]:
+    pages: dict[str, list[str]] = {}
+    out = []
+    for r in rows:
+        if r["result"] == "same":
+            continue
+        family, eid = r["family"], r["erratum_id"]
+        if family not in pages:
+            raw = subprocess.run(["pdftotext", "-raw", str(PDF / f"{key(family)}.pdf"), "-"],
+                                 check=True, capture_output=True, text=True).stdout
+            pages[family] = [letters(p) for p in raw.split("\f")]
+        at = [str(i) for i, p in enumerate(pages[family], 1) if letters(texts[family, eid]) in p]
+        page, decision, reason = (at[0], "accepted", "The page contains the statement letter for letter.") if at \
+            else READ[family, eid]
+        out.append({"family": family, "erratum_id": eid, "second_reader": r["result"], "pdf_page": page,
+                    "decision": decision, "reason": reason})
+    return out
+
+
 def main() -> None:
     vendors = {r["family"]: r["vendor"] for r in csv.DictReader((HERE / "families.csv").open())}
     entries: dict[str, list[dict]] = {}
@@ -88,7 +115,12 @@ def main() -> None:
         w = csv.DictWriter(fh, fieldnames=list(rows[0]), lineterminator="\n")
         w.writeheader()
         w.writerows(rows)
-    print(Counter(r["result"] for r in rows))
+    decided = decisions(rows, {(f, d["erratum_id"]): d["description"] for f, items in entries.items() for d in items})
+    with (HERE / "text_decisions.csv").open("w", encoding="utf-8", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=list(decided[0]), lineterminator="\n")
+        w.writeheader()
+        w.writerows(decided)
+    print(Counter(r["result"] for r in rows), Counter(r["reason"] for r in decided))
     for r in rows:
         if r["result"] != "same":
             print(r["family"], r["erratum_id"], r["result"], r["letters_extracted"], r["letters_second_reader"],

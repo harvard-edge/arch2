@@ -53,3 +53,7 @@ The IDs are not reused.
 - **CLM-09-060, retired.** Its sentence moved to `07-feedback`, where the claim is now CLM-07-068. IDs are not reused.
 - **CLM-09-066, retired.** Its sentence moved to `07-feedback`, where the claim is now CLM-07-069. IDs are not reused.
 - **CLM-09-058, retired.** Its sentence moved to `07-feedback`, where the claim is now CLM-07-071. IDs are not reused.
+
+## Run-variation claims moved, 2026-12-24
+
+The passage they quote moved to Chapter 7. CLM-09-046 is now CLM-07-072; CLM-09-050 is now CLM-07-073; CLM-09-054 is now CLM-07-074; CLM-09-059 is now CLM-07-075; CLM-09-064 is now CLM-07-076; CLM-09-065 is now CLM-07-077; CLM-09-075 is now CLM-07-078. IDs are not reused.

@@ -307,7 +307,8 @@ def detail_intel(pdf: Path, prefix: str) -> tuple[dict[str, dict], set[str]]:
             if s["bold"] and idre.match(t):
                 repeated_title = True
                 continue
-            if repeated_title and s["bold"] and not LABEL.match(t):
+            # A hyphen in another font can interrupt the reprinted title (ARL070).
+            if repeated_title and (s["bold"] or len(t) <= 2) and not LABEL.match(t):
                 continue
             repeated_title = False
             m = LABEL.match(t)
@@ -318,7 +319,8 @@ def detail_intel(pdf: Path, prefix: str) -> tuple[dict[str, dict], set[str]]:
                 if m.group(2):
                     fields[cur].append(m.group(2))
                 continue
-            if cur and not BOILERPLATE.search(t) and not idre.match(t):
+            # Page numbers lie outside the page body, so a lone number here is text (SKX90).
+            if cur and (t.isdigit() or not BOILERPLATE.search(t)) and not idre.match(t):
                 fields[cur].append(t)
         if eid in out:
             raise CompletenessError(f"{eid}: detailed section appears twice")

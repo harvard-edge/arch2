@@ -128,8 +128,8 @@ not_verified: "No second machine, no discrete GPU, no other BLAS, no other dtype
 
 caveats:
   - One machine, one session, five runs; the dispersion measured is within-session run-to-run dispersion, not across-machine or across-day dispersion.
-  - Unified memory. The copy arm measures an in-DRAM copy between CPU-visible and MPS-visible buffers plus synchronization, not a discrete-link (PCIe, NVLink) transfer. On a discrete accelerator the copy penalty would be larger and the copy crossover later.
-  - The CPU arm uses Apple Accelerate (vendor BLAS) through torch.matmul with the default 6 intra-op threads; it is an optimized host, not a naive loop. A naive host would move every crossover to a smaller n.
+  - Unified memory. The copy arm measures an in-DRAM copy between CPU-visible and MPS-visible buffers plus synchronization, not a discrete-link (PCIe, NVLink) transfer. This study did not measure a discrete accelerator.
+  - The CPU arm uses torch.matmul from a PyTorch build linked to Apple Accelerate, with the default 6 intra-op threads. How well it used the cores was not measured, so it is not shown to be an optimized host.
   - The 6 is the configured thread count that torch reports, not achieved parallelism. The study kept no measurement of how many cores the CPU arm used, so the book does not state a figure. The 2026-11-02 audit observed about 1 core busy in its own reruns, which are not retained here; see the limits in data/audits/fig-ch02-offload-break-even.superseded-2026-11-02.yml. A host using more cores could move the crossovers.
   - Background load on the host was not recorded in the receipts.
   - FP32 only. Reduced-precision kernels change both the accelerator's kernel time and the host's, and so the crossover.
@@ -139,6 +139,15 @@ caveats:
   - Output allocation is inside the timed region (allocator-cached after warmup on both devices).
   - Panel (b) host arm is torch.bmm; its scaling relative to sixteen single matmul calls was not studied separately.
   - The 768 lower bound of the copy crossover depends on the statistic. Only run 1 reaches it, by median and by minimum. Mean time and the last 16 repetitions give 1,024 in all five runs.
-  - The grid is coarse between powers of two; a crossover reported at n means the first grid point, and the true crossover lies between the previous grid point and n.
+  - The grid is coarse between powers of two; a crossover reported at n is the first tested size at which the GPU median is lower. Sizes between grid points were not timed.
+
+record_gaps:
+  - "The collection of 2026-11-02 did not go through run_study.py. Its receipts give the command, seed, times, and host, but no script hash, dirty flag, or plan commit. The written measurement spec above came after the runs. These gaps cannot be filled afterward."
+  - "The version of collect.py that produced the five current runs is not proved by a hash. The current file describes the same arms, order seed, and receipts."
+  - "In commit 67bd18af, which holds the three shared-wait runs, sha256-manifest.txt lists hashes for collect.py and reproduce.py that do not match those files in the same commit. The raw receipts do match. That collect.py waits once after all sixteen calls, but which version ran is not established."
+  - "The pilot is not in the repository and its number of runs is not recorded. The three reruns by the 2026-11-02 auditor left no raw files here."
+  - "Run times and timestamps fit five consecutive runs. They cannot show that no other attempt was made."
+  - "collect.py calls its timed region 'kernel only' in one place. The timed region includes dispatch, output allocation, synchronization, and release of the previous output, as output_allocation and caveats say. The script is left as it was run."
+  - "The audit hash covers medians.csv, summary.json, plot.py, and the caption. The raw receipts, collect.py, reproduce.py, and the shared plot style are covered by sha256-manifest.txt and runs.jsonl."
 
 outputs: [summary.json, medians.csv]

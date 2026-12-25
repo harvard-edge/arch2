@@ -22,7 +22,7 @@ A compiler schedule can reduce the number of instructions in a kernel and still 
 
 Some of this information already exists in specifications, block diagrams, design notes, source repositories, and prior experiments. Other information must be acquired through compilation, simulation, implementation tools, or measurement. Tool access and the cost of each run limit the designs and workloads the team can examine. When the team assembles the dataset, it decides whether to keep failed runs, how to keep closely related designs from appearing in both the training and test sets, and what to record about each observation's source and conditions. Together with tool access and run cost, those decisions set what the dataset covers and which comparisons it can support. More files need not mean broader coverage.
 
-Raw observations say what happened under stated conditions. A reusable explanation says when a result can guide another decision, and the current design state tells us whether those conditions still hold. A computational method can use this information only if it is encoded in a form the method accepts. Structured constraints, graphs, and numerical features each expose different relationships. Each also limits which design changes a method can express, so a method cannot propose a good design that its encoding has no way to describe. Links back to the original artifacts keep the details each view omits (@fig-ch04-cover-map).
+Raw observations say what happened under stated conditions. A reusable explanation says when a result can guide another decision, and the current design state tells us whether those conditions still hold. A computational method can use this information only if it is encoded in a form the method accepts. Structured constraints, graphs, and numerical features each expose different relationships. The information a method receives determines which relationships it can observe, while the edits it may make determine which designs it can propose. Links back to the original artifacts keep the details each view omits (@fig-ch04-cover-map).
 
 ![**A method can see only part of the design.** The task-specific view, built from the source-linked record, tells the method which changes are legal and which relationships and conditions apply. Its schema declares what the method cannot see or rely on, including unmodeled effects, stale links, and unverified results. Provenance links tie the view to the identity, version, and lineage of the native design files, which keep what it leaves out.](images/ch04-cover-map.svg){#fig-ch04-cover-map width="100%" fig-alt="Chapter overview diagram. A source-linked record feeds a task-specific view. The view passes legal actions, relationships, and conditions to the method and is tied to its declared blind spots: omissions, stale links, and unverified effects. A dotted provenance path runs from the blind spots and the view back to the record, carrying identity, version, lineage, cost, failures, and access back to the native files."}
 
@@ -32,7 +32,7 @@ Before handing a problem to a method, the team also settles what its licenses an
 
 ## Data Requirements for AI-Native Design
 
-Lighthouse, the book's running design challenge, calls for a mobile extended-reality (XR) compute subsystem that must run concurrent perception and rendering within the power, thermal, and latency budgets of a wearable device (@sec-intent-vs-spec). One software-mapping question is which compiler schedule should map a perception kernel onto a candidate neural processing unit (NPU). This mapping study is new in this chapter and remains prospective, since no timing dataset or working compiler backend for it has been built.
+Lighthouse, the book's running design challenge, calls for a mobile extended-reality (XR) compute subsystem that must run concurrent perception and rendering within the power, thermal, and latency budgets of a wearable device (@sec-intent-vs-spec). One software-mapping question is which compiler schedule should map a perception kernel onto a candidate neural processing unit (NPU). This mapping study shows how the team could compare schedules for one fixed memory organization, which it would need to do if the second step of the Lighthouse plan opens (@sec-lighthouse-three-steps). The first step holds the software fixed. The mapping study remains prospective, since no timing dataset or working compiler backend for it has been built. The NPU model is also still open. Until the team calibrates that model against a named reference, a ranking of schedules holds only inside the model.
 
 A directory of schedules and a spreadsheet of cycle counts cannot answer the mapping question on their own. The workload description identifies the input shapes and required numerical behavior; the architecture specification and block diagram identify the available compute units, memories, and interfaces; and the design goals state which latency and resource constraints matter. Before a simulator produces its first result, these high-level sources determine what the team should measure.
 
@@ -248,7 +248,7 @@ $${#eq-serial-execution-cost}
 
 With four workloads, three repetitions, and the values assumed above, the study executes `{python} sim_total_gcycles` billion target cycles and consumes `{python} sim_total_hours` serial simulator hours (@eq-serial-execution-cost).[^fn-simulation-warmup-c04]
 
-[^fn-simulation-warmup-c04]: **Simulation warmup**: Architectural simulators begin execution with uninitialized (cold) state in caches, branch target buffers, translation lookaside buffers, and prefetchers. Simulating an initial interval ($C_{\text{warmup}}$) without gathering statistics warms up internal microarchitectural structures to realistic steady-state hit rates before the actual measurement window begins.
+[^fn-simulation-warmup-c04]: **Simulation warmup**: When a simulator starts with cold caches, branch target buffers, translation lookaside buffers, and prefetchers, the team can simulate an initial interval ($C_{\text{warmup}}$) without gathering statistics to bring those structures closer to their state in the running program. The example assumes 0.2\ s of warmup, and the team can test that choice by extending the interval and checking whether the result changes. If the deployed phase starts cold, the team should include that behavior in the measurement.
 
 Those `{python} sim_total_hours` hours represent accumulated simulator runtime for one candidate configuration. Running jobs in parallel across a cluster can shorten wall-clock collection time when compute nodes and licenses permit, but it does not reduce total machine time. Shared setup, compilation, correctness checks, queueing, and failure diagnosis add further cost beyond the execution estimate.
 
@@ -267,13 +267,13 @@ A team that can afford one more run might repeat a schedule on the same input or
 | **Matching attributes imply comparability** | Two rows support comparison only when candidate identities, permitted differences, workloads, and tool paths match. | Treat results with uncontrolled differences as advisory context and not as matched comparisons. |
 : **An architecture sample is costly to obtain and holds only under its recorded conditions.** Before comparing two samples, a reader needs to know whether they share an ancestor, which properties were checked, whether each run finished, and whether the study conditions match. {#tbl-architecture-observations-not-labels tbl-colwidths="[24,38,38]"}
 
-Shared lineage matters for budgeting too. Repeating a run characterizes its variability but adds no new workload or design, so a repetition cannot fill a gap in coverage. Variability still matters for physical labels. Placement and routing results can shift with the random seed, thread count, and flow recipe, so area, slack, and congestion values carry a tool-induced spread that limits how accurately any surrogate trained on them can predict. Recording the random seed, thread count, and flow recipe with each run lets the team estimate that spread (@sec-incremental-churn-dispersion).
+Shared lineage matters for budgeting too. Repeating a run characterizes its variability but adds no new workload or design, so a repetition cannot fill a gap in coverage. Variability still matters for physical labels. Placement and routing results can shift with the random seed, thread count, and flow recipe, so area, slack, and congestion values carry a tool-induced spread that limits how accurately a surrogate can predict a single run when its inputs omit those settings. Recording the random seed, thread count, and flow recipe with each run lets the team estimate that spread (@sec-incremental-churn-dispersion).
 
 ### Workload Coverage and Representative Sampling
 
 Evaluations cost enough that the team has to choose which workload executions to run. Static hardware descriptions show what a system can execute, but running workloads determine which datapaths become active, which queues saturate, and which memory banks stall. Because full applications run for billions of cycles, a short trace slice is useful only if it captures the runtime behavior that governs the architectural decision.
 
-In our Lighthouse XR workload, what a sample must include depends on the system boundary under test. An isolated-kernel measurement needs its input tensor shape, data type, and schedule, whereas a full-frame measurement also needs the surrounding pipeline stages and their execution overlap. An isolated kernel that runs fast on its own may still wait for upstream pipeline inputs when integrated. Concurrent work can also contend with rendering for shared resources, including the subsystem's 3\ W thermal design power envelope. The dataset must therefore distinguish isolated-kernel observations from frame-level observations instead of treating both as interchangeable labels for the same target.
+In our Lighthouse XR workload, what a sample must include depends on the system boundary under test. An isolated-kernel measurement needs its input tensor shape, data type, and schedule, whereas a full-frame measurement also needs the surrounding pipeline stages and their execution overlap. An isolated kernel that runs fast on its own may still wait for upstream pipeline inputs when integrated. Concurrent work can also contend with rendering for shared resources, including the subsystem's 3\ W thermal design power envelope. The dataset must therefore distinguish isolated-kernel observations from frame-level observations instead of treating both as interchangeable labels for the same target. In the mapping study, kernel runs produce a shortlist, and matched frame-level runs decide which schedule goes forward on that hardware. The kernel runs leave out rendering on purpose, and each record names that omission so that nobody later mistakes it for a measurement that failed.
 
 Even at the right boundary, workload coverage has to match the metric being evaluated. A trace collection chosen to estimate average throughput can miss brief memory-bus stalls that decide whether a perception frame meets its real-time deadline. Before selecting representative intervals, the team has to identify which workload behaviors could reverse the architectural conclusion.
 
@@ -285,9 +285,9 @@ The same weighting explains what the method can miss. A rare interval that overr
 
 Clustering also does not automatically supply an error bound for a new design, so the architect still has to verify how accurately the selected intervals estimate the target metrics. When a study requires explicit statistical confidence intervals over sampled execution slices, systematic sampling methods such as SMARTS compute those intervals directly under their sampling assumptions [@WunderlichEtAl2003SMARTS]. Both techniques were developed for single-threaded programs; for multithreaded workloads, LoopPoint selects representative regions by loop iterations and filters out spin loops that would otherwise distort the sample [@SabuEtAl2022LoopPoint].
 
-Basic block vectors suit processors that execute a fixed instruction stream. An accelerator workload such as a Lighthouse perception kernel is better described by its operator graph, tensor shapes, and loop-nest mapping. Together, they form the problem description that analytical accelerator models such as Timeloop consume [@ParasharEtAl2019Timeloop]. Either kind of descriptor can condition a learned performance predictor on workload behavior and represent the workload portion of a design loop's state (@sec-hardware-representation-formats).
+Basic block vectors suit processors that execute a fixed instruction stream. A learned performance predictor can use basic block vectors to account for processor workload behavior. In the Lighthouse mapping study, the operator graph and tensor shapes describe the workload, while the team varies the loop-nest mapping as part of the design state (@sec-hardware-representation-formats). For the mapping study, a predictor needs both the workload and the candidate mapping, as do analytical accelerator models such as Timeloop [@ParasharEtAl2019Timeloop]. The collection plan below selects cases by reuse pattern and working-set size, but this chapter gives no weighting rule comparable to SimPoint's for estimating full-workload behavior from those cases.
 
-Whether a team can reuse captured traces or phase descriptors across candidates depends on whether the compiler output changes. In the Lighthouse mapping study, a new loop tiling or scheduling choice alters the memory-access stream itself, so replaying an old schedule's trace would not evaluate the new schedule. The workload inputs and comparison window stay matched. For example, the team could compare the cycles needed to complete one execution of the same kernel on the same input. If the team matched instruction counts instead, it could compare different amounts of work because a schedule change can alter the instruction count. Each candidate must still generate its own trace. Basic block vectors likewise stay bound to the compiled binary, collection policy, frame identifiers, and execution parameters that produced them. That dependency separates a software-changing mapping study from a hardware cache study that holds the compiled software image fixed across candidates.
+Before reusing a trace or phase descriptor, the team must check whether the compiler output changed, whether the captured events still represent the candidate, and whether omitted timing feedback could alter the comparison. Even with an unchanged binary, changes in hardware timing can alter the interleaving of concurrent tasks and the requests they issue. In the Lighthouse mapping study, a new loop tiling or schedule can change which addresses the program accesses and when, so replaying an old schedule's trace would not evaluate the new schedule. The workload inputs and comparison window stay matched. For example, the team could compare the cycles needed to complete one execution of the same kernel on the same input. If the team matched instruction counts instead, it could compare different amounts of work because a schedule change can alter the instruction count. Each candidate must still generate its own trace. Basic block vectors likewise stay bound to the compiled binary, collection policy, frame identifiers, and execution parameters that produced them. That dependency separates a software-changing mapping study from a hardware cache study that holds the compiled software image fixed across candidates.
 
 These dependencies also constrain collection over time. If a compiler release or simulator flag changes between baseline and candidate runs, the difference may reflect the collection environment rather than the intended design change. The collection plan must preserve matched conditions or explicitly separate the affected runs; only then can the team assemble those observations into a dataset whose coverage and grouping match the comparison.
 
@@ -298,6 +298,8 @@ Provenance records keep a single observation intact, but building an architectur
 A convenient trace archive can carry shapes and execution phases in proportions unlike those seen in deployment, while a hardware sweep may favor designs that compile quickly or fit an available library. Either bias pulls the collected sample away from the target population because it changes the data distribution, which is the mix of designs, workloads, and conditions in the dataset and how often each occurs. The collection plan must make that selection explicit so the team can distinguish repeated observations of familiar cases from coverage of the cases its decision concerns.
 
 In our Lighthouse mapping study, for example, the collection plan must cover the operator shapes and schedules that could flip which candidate wins. If a team evaluates dozens of tile sizes on a single convenient matrix shape, the rest of the perception workload remains unrepresented. A useful initial dataset instead spans distinct reuse patterns and working-set sizes, including shapes that push against the target's local memory limits. The collection plan also reserves evaluation budget to check whether an apparent kernel speedup survives integration into the full-frame workload.
+
+Before any schedule is timed, the architect states the rounding, overflow, and padding rules that every schedule must follow. A test written independently of the schedule generator then checks ordinary inputs, the limits of the number format, and tiles that the edge of a tensor cuts short. Otherwise, a schedule could look faster because it computed something slightly different.
 
 Whether a dataset is adequate therefore depends on the specific comparison it has to resolve. More repetitions characterize run-to-run variation, new input shapes close a workload coverage gap, and another hardware target tests cross-platform transfer; all three compete for the same acquisition budget and cannot substitute for one another. The cache study of @sec-architecture-20-ontology varies hardware while holding the compiled software fixed. Its observations must resolve whether a candidate improves on the baseline while respecting static random-access memory (SRAM) area and power limits. Whenever the available observations leave a comparison undecided, the next sample should target the specific uncertainty blocking that decision.
 
@@ -344,11 +346,11 @@ Those grouping keys matter because training examples in a hardware dataset are r
 
 Protected evaluation splits must therefore match the intended unseen cases, whether new configurations within a known family, new design families, workloads, software revisions, or time periods [@KapoorNarayanan2023Leakage]. Configurations from a parameterized hardware description language (HDL) generator often share circuit structure. Holding out configurations from that generator can legitimately test prediction within its design family, but does not establish transfer to a new family. A claim about new families requires separating the generating templates as well as the table rows.
 
-Training on public hardware benchmarks can likewise inflate evaluation scores through memorization rather than generalization to new designs [@WangEtAl2025VeriContaminated]. This is a form of the data contamination also reported for closed-source language models [@Balloccu2024Leakage]. Private testbenches, repository-disjoint splits, and behavior-preserving transformations of test artifacts each close a different exposure path, so a dataset record should state which paths were examined (@sec-benchmark-health-standardization).
+Training on public hardware benchmarks can likewise inflate evaluation scores through memorization rather than generalization to new designs [@WangEtAl2025VeriContaminated]. This is a form of the data contamination also reported for closed-source language models [@Balloccu2024Leakage]. Private testbenches, repository-disjoint splits, and behavior-preserving transformations of test artifacts each reduce a different risk of exposure. Overlap can remain, especially when the team does not know the pretraining corpus, so the dataset record should state which exposure paths the team examined (@sec-benchmark-health-standardization).
 
 Synthetic training examples need similar checks, matched to their intended use, because treating unverified generator outputs as measured observations can mislead downstream learning [@VanBreugelEtAl2023SyntheticData]. Methods such as CraftRTL use synthetic Verilog examples to repair model errors [@LiuEtAl2024CraftRTL], yet passing syntax checks does not establish functional behavior, and passing functional tests says nothing about timing or power. A team can keep synthetic examples checked to any of these levels, provided each record names the generator, the intended task, and the checks completed so far. Physical evaluation is then required only for labels that report physical properties.
 
-A functional label is only as strong as the testbench behind it. Mutation analysis measures that strength by seeding small faults and counting how many the tests catch [@DeMilloLiptonSayward1978Hints]. The score depends on which faults are seeded. A test that compares outputs cannot detect a mutation that leaves those outputs unchanged for every permitted input. A 2026 preprint applies mutation analysis to the second release of RTLLM, a benchmark for RTL generation. The authors report that most auditable designs fall below a 95 percent detection rate and that the tests for three of them catch none of the seeded faults [@Bhadra2026GateTruth].
+A functional label is only as strong as the testbench behind it. Mutation analysis measures that strength by seeding small faults and counting how many the tests catch [@DeMilloLiptonSayward1978Hints]. The score depends on which faults are seeded. A test that compares outputs cannot detect a mutation that leaves those outputs unchanged for every permitted input. A 2026 preprint applies mutation analysis to the second release of RTLLM, a benchmark for RTL generation. The authors report that most of the designs they could audit fall below a 95 percent detection rate and that the tests for three of them catch none of the seeded faults. They did not exclude mutations that leave the behavior unchanged, and any such mutations would lower the reported rates [@Bhadra2026GateTruth].
 
 Finally, the extraction scripts that assemble tool outputs into table columns require the same scrutiny as the splits, because upstream parsing bugs can trigger *data cascades* that surface only as delayed errors in downstream work [@SambasivanEtAl2021DataCascades]. In architecture studies, a parser that drops a minus sign on timing slack or classifies license exhaustion as a design failure turns raw tool returns into mislabeled training examples. That label noise must be caught and corrected before it distorts what a model learns [@NorthcuttJiangChuang2021ConfidentLearning]. An unrecorded compiler flag or source transformation can similarly alter a comparison's meaning without leaving a trace in the feature columns. When the pipeline links every computed attribute back to its raw tool returns and extraction scripts, a reviewer can detect such bugs and determine which conclusions they affect.
 
@@ -364,17 +366,19 @@ A pipeline that discards failed tool runs, or collapses every nonpassing return 
 
 In a compiler-schedule search, a fast schedule that computes the wrong answer is not a valid speedup, whereas an unexplained compiler crash does not prove that the schedule is infeasible on the target hardware.
 
-If a team discards place-and-route runs that fail because of severe congestion or excessive path delay, the very properties it wants to predict help determine which observations disappear. These observations are not missing at random [@Rubin1976InferenceMissingData], so the analysis must account for why they are absent. A surrogate trained only on the surviving signoff runs never sees a timing or routing violation and suffers from survivorship bias.
+If a team discards place-and-route runs that fail because of severe congestion or excessive path delay, the very properties it wants to predict help determine which observations disappear. If the probability of exclusion still depends on the missing congestion or delay value after accounting for the recorded information, the observations are not missing at random [@Rubin1976InferenceMissingData], so the analysis must account for how congestion or delay affected which runs were retained. A team that trains a surrogate only on runs that passed every signoff check introduces survivorship bias. A flow can finish and report violations, so the team must record which runs it retained.
 
 A dataset that keeps failed runs must also handle runs that stop at a resource limit. Some of these runs yield a censored observation, which bounds a named quantity without giving its exact value.[^fn-censored-c04] If the workload has yet to finish after $y_{\text{limit}}$ simulated target cycles, its execution latency in cycles satisfies the right-censored bound $y \ge y_{\text{limit}}$. A wall-clock timeout alone establishes no such bound on target cycles. It shows only that the simulation job itself needed longer than the time allowed. Likewise, a place-and-route timeout tells us nothing by itself about circuit path delay. If routing stops before parasitic extraction, the wire resistance and capacitance needed to calculate that delay remain unknown. Predictors and search methods must distinguish a supported latency bound from an unresolved physical result (@sec-methods-generation-prediction-optimization).
 
-[^fn-censored-c04]: **Censored observation**: The result establishes only that a value lies above or below a threshold rather than reporting the value itself [@KleinMoeschberger2003Survival]. When an implementation fails its setup checks at a target frequency, a bare pass/fail result is left-censored, because it says only that the highest frequency this implementation can sustain under those conditions lies below the target. By contrast, static timing analysis reports the negative slack itself. A hold violation or a functional failure supports no such frequency bound, since slowing the clock may not repair either one.
+[^fn-censored-c04]: **Censored observation**: The result establishes only that a value lies above or below a threshold rather than reporting the value itself [@KleinMoeschberger2003Survival]. When a fixed implementation fails setup at a target frequency on a single-cycle path between registers driven by the clock being varied, a bare failure result is left-censored because it establishes only that the highest frequency the implementation can sustain under those conditions lies below the target. By contrast, static timing analysis reports the negative slack itself. A hold violation or a functional failure supports no such frequency bound, since slowing the clock may not repair either one.
 
 A completed check can reject a candidate, while an aborted attempt usually leaves it unresolved. The exception is a run that had already crossed a limit when it stopped. If a frame must finish within a fixed number of cycles and the simulated frame is still running past that number, the candidate has missed its deadline even though its final latency was never observed. The versioned execution history in @fig-execution-history preserves that difference for later readers and search methods. It records what happened to each attempt, what the team learned about the candidate, and whether the project changed, so that data-cleaning routines do not mistake a tool failure for design evidence. The five outcome classes help determine the attempt status and candidate outcome. A run that completes and passes records both fields and the project update as well.
 
 ![**An execution history keeps attempt status, candidate outcome, and project update apart.** A completed attempt can advance a candidate and create a new design version, or it can reject the candidate with its reason retained. Attempt C stopped before it settled anything, so its candidate is unresolved, not refuted. Attempt D completed, but on version 1 inputs after version 2 had become current, so it gives no outcome for the current comparison. The attempts are constructed. Keeping the three fields apart stops automated workflows from discarding negative evidence or treating a timeout as a design limit.](images/fig-execution-history){#fig-execution-history width="100%" fig-alt="Table of four attempts with columns for action, attempt status, candidate outcome, and project update. While version 1 is current, attempt A tries a smaller tile, completes, and advances, creating version 2; attempt B tries a larger tile, completes, and is rejected with its reason retained; attempt C tries a new loop order, is aborted at a resource limit, and leaves the candidate unresolved. Once version 2 is current, attempt D tries a wider tile, completes on version 1 inputs, and gives no outcome for the current comparison. B, C, and D leave the project state unchanged."}
 
-Attempt D shows why a single pass/fail bit is not enough. The tool exits cleanly and the run looks successful, but attempt A had already moved the project to version 2, so the run says nothing about the current comparison. That does not make the result worthless. In our mapping study, for instance, an old schedule's timing result can remain useful training material for a broad cost model even after a new compiler release disqualifies it as a matched baseline comparison. The result's value depends on how a later team intends to use it and which conditions have changed. An explicit execution history therefore lets that team retain the run for training without presenting it as a current measurement.
+In this example, version 2 differs from version 1 only in its schedule. Attempt D shows why a single pass/fail bit is not enough. The tool exits cleanly and the run looks successful, but attempt A had already moved the project to version 2, so the run says nothing about the current comparison. That does not make the result worthless. A result can go stale for other reasons too, such as a new compiler release. The release disqualifies an old schedule's timing as a matched baseline comparison, but the timing can remain useful training material for a broad cost model. The result's value depends on how a later team intends to use it and which conditions have changed. An explicit execution history therefore lets that team retain the run for training without presenting it as a current measurement.
+
+Tools can write most of this history themselves. The harness records each candidate's identity, inputs, tool versions, seeds, and exit status as the run happens, so the history does not depend on anyone remembering to fill in a form. Engineers add what a tool cannot know, which is why an attempt was made, why a candidate was rejected, and why a rule was waived.
 
 Beyond failed tool runs, the history should retain rejected alternatives, coverage gaps, and exceptions, together with the conditions that govern their later use (@tbl-negative-traces).
 
@@ -397,7 +401,7 @@ The next experiment may also overturn a proxy, in which case the team narrows th
 
 Suppose one schedule in our mapping study reduced both off-chip transfers and execution time on matched inputs. This is an illustrative example, not a reported Lighthouse result. A plausible explanation is that the schedule's tiling kept intermediate data in local memory for reuse, but a change in parallelism or instruction overhead could also explain the timing. To test those explanations, an architect needs the transfer counts, stall behavior, and generated schedule. The architect could rerun both compiled schedules unchanged while varying the modeled latency and bandwidth of off-chip memory separately. If the schedule with fewer transfers loses much of its advantage as memory stalls diminish, the result would support the memory-reuse explanation. Changes in parallelism can also change how much memory delay overlaps computation, so the comparison alone cannot establish how much of the gain came from avoiding transfers. Curated observations establish what happened under particular test conditions. To become durable architectural knowledge, they need an explanation of why the result occurred that is good enough to guide another decision.
 
-If those checks support the memory-reuse explanation, the reusable lesson states when that schedule helps. In this example it accelerates shapes whose working sets fit in the available local memory, and the benefit shrinks as larger shapes spill more data off-chip. The boundary will rarely be sharp, since a schedule that spills a little may still reuse enough data to win, and one that fits may still lose time to bank conflicts. Contrasting the shapes that fit with those that spill nevertheless turns an isolated ranking into a conditional explanation, provided the supporting runs, counterexamples, and remaining uncertainty stay linked to it. Without those links, a later method may reuse the winning tile size after the workload or memory organization has changed, even though the physical reason it worked no longer applies.
+Those checks can support the memory-reuse explanation only for the shapes tested. To determine when the schedule helps, the architect would run both schedules on shapes with working sets below and above the available local memory capacity and check which off-chip transfers carry spilled intermediate data to identify where spills begin. If the schedule wins on shapes that fit and its advantage declines as spills increase, the architect can record that pattern for the shapes tested. The boundary will rarely be sharp, since a schedule that spills a little may still reuse enough data to win, and one that fits may still lose time to bank conflicts. Contrasting the shapes that fit with those that spill nevertheless turns an isolated ranking into a conditional explanation, provided the supporting runs, counterexamples, and remaining uncertainty stay linked to it. Without those links, a later method may reuse the winning tile size after the workload or memory organization has changed, even though the physical reason it worked no longer applies.
 
 To prevent such misapplied lessons, the team keeps three kinds of project records apart. *Raw data* captures source observations. *Durable knowledge* covers reusable design principles, checked specifications, and architectural explanations. *Live project state* identifies the hardware, software, workload, and constraints that govern current work. An explanation can remain useful long after the specific candidate that produced it has changed, but applying it to new work requires checking whether current conditions still match. A learned model may suggest a familiar scheduling pattern from its training corpus, but the active compiler artifacts and workload description determine whether that pattern applies to the candidate under test. Each information source in @tbl-knowledge-objects supplies a different part of that judgment.
 
@@ -432,7 +436,7 @@ A method's role determines which of those encodings it needs. A predictor can us
 
 A generator, by contrast, needs a representation it can legally modify. A vector of tile sizes describes alternatives within a fixed schedule template. Proposing a different ordering or fusion of operations requires access to data dependencies and supported transformations, so that the resulting schedule maps cleanly to compiler inputs and preserves numerical behavior.
 
-An optimizer that searches a fixed template may seem to need the least, because it can treat every parameter as an unlabeled number. One preliminary study tested what architectural context is worth to a language-model agent [@SharanEtAl2026AutoTuring]. The agent searched the same fifteen-parameter GPU design space under two conditions. In one condition it was told that it was designing an accelerator and saw named parameters and simulator measurements. In the other it was given a mathematical optimization problem over anonymous, normalized variables. The agent received the same kinds of measurements in both conditions, but the measurement names were removed in the second. With the architectural context, the agent's best designs averaged 12.3% lower modeled latency, and it called the simulator 70.1% fewer times. The gap narrowed when a second agent critiqued each step. In both conditions, the agent had twelve turns and could run up to 300 simulations per turn. Because the agent chose how many designs to simulate, it used different amounts of that budget in the two conditions. The task description, parameter names, and measurement names also changed together, so the comparison cannot isolate the contribution of any one of them. With only five or six runs per condition on one modeled accelerator, the study suggests that such context can help a search without showing how much it would help on another problem.
+An optimizer that searches a fixed template may seem to need the least, because it can treat every parameter as an unlabeled number. One preliminary study tested what architectural context is worth to a language-model agent [@SharanEtAl2026AutoTuring]. The agent searched the same fifteen-parameter GPU design space under two conditions. In one condition it was told that it was designing an accelerator and saw named parameters and simulator measurements. In the other it was given a mathematical optimization problem over anonymous, normalized variables. The agent received the same kinds of measurements in both conditions, but the measurement names were removed in the second. With the architectural context, the agent's best designs averaged 12.3% lower modeled latency, and it called the simulator 70.1% fewer times. The gap narrowed when a second agent critiqued each step. In both conditions, the agent had twelve turns and could run up to 300 simulations per turn. Because the agent chose how many designs to simulate, it used different amounts of that budget in the two conditions. The task description, parameter names, and measurement names also changed together, so the comparison cannot isolate the contribution of any one of them. With only five or six runs per condition on one modeled accelerator, the study suggests that such context can help a language-model agent search this design space. It does not show how much the context would help on another problem, or whether parameter names alone would help a numerical optimizer.
 
 ### Structure Beyond Token Sequences
 
@@ -442,31 +446,29 @@ Protocol interfaces show that syntax is not enough at the behavioral level eithe
 
 More training on superficially similar text examples cannot establish that a generated bridge meets its flow-control obligations. Usable representations must therefore preserve both the circuit structure and the contextual contracts that allow verification tools and reviewers to catch such mistakes before silicon fabrication.
 
-Flat token streams do not directly expose relationships such as concurrency, clock domains, and physical constraints. A workflow that sees only the bridge's source text must either recover these relationships or leave them to downstream checks. Representation choice and automation scope are distinct engineering decisions, yet the chosen representation bounds what an automated loop can observe and change. A Layer 2 search over a fixed parameter schema requires only the tunable parameters and the template around them, whereas a Layer 3 system proposing coordinated edits across software loop nests, memory hierarchies, and hardware netlists needs IRs that link all three levels to physical feedback (@sec-three-operational-layers).
+Flat token streams do not directly expose relationships such as concurrency, clock domains, and physical constraints. A method confined to a fixed parameter schema cannot propose designs outside that schema. A method that can edit raw RTL can express nearly any RTL change, but it must recover implicit relationships or rely on downstream tools to check them. Neither approach exposes facts absent from both the available sources and the checks, and this chapter does not establish which approach costs less. Representation choice and automation scope are distinct engineering decisions, yet the chosen representation bounds what an automated loop can observe and change. A Layer 2 search over a fixed parameter schema requires only the tunable parameters and the template around them, whereas a Layer 3 system proposing coordinated edits across software loop nests, memory hierarchies, and hardware netlists needs IRs that link all three levels to physical feedback (@sec-three-operational-layers).
 
-Compiler frameworks supply that multi-level structure by pairing parameter schemas and control-data flow graphs with typed IRs. Multi-Level Intermediate Representation (MLIR) defines modular dialects across abstraction levels [@LattnerEtAl2020MLIR], and Circuit IR Compilers and Tools (CIRCT) applies that infrastructure to hardware design [@CIRCT].[^fn-hardware-ssa-c04] A dialect is a small vocabulary of operations suited to one level of the design, and *lowering* rewrites a program from one vocabulary into the next. Consider a loop that multiplies pairs of values and adds up the products. In a loop dialect, it appears as a loop with explicit bounds around a multiplication and an addition. To implement the loop, HLS must schedule each operation into a clock cycle, decide which operations share one functional unit, and arbitrate which memory port or bank serves each access so that no two accesses collide. Suppose the schedule runs one iteration at a time and uses a combinational multiplier and adder. After lowering into the hardware dialects `comb` and `seq`, the multiplier and adder have become combinational operators, the running sum has become a register, and the loop counter has become a second register that addresses the memory. Unrolling or pipelining the loop would produce different hardware. Static type checks across these dialects can reject malformed transformations and incompatible operands early, while functional correctness and physical realization still require checks that static types cannot express.
+Compiler frameworks supply that multi-level structure by pairing parameter schemas and control-data flow graphs with typed IRs. Multi-Level Intermediate Representation (MLIR) defines modular dialects across abstraction levels [@LattnerEtAl2020MLIR], and Circuit IR Compilers and Tools (CIRCT) applies that infrastructure to hardware design [@CIRCT].[^fn-hardware-ssa-c04] A dialect is a small vocabulary of operations suited to one level of the design, and *lowering* rewrites a program from one vocabulary into the next. Consider a loop that multiplies pairs of values and adds up the products. In a loop dialect, it appears as a loop with explicit bounds around a multiplication and an addition. To implement the loop, HLS must schedule operations across clock cycles, decide which operations share a functional unit, and ensure that the memory ports and banks can serve the scheduled accesses. Suppose the schedule runs one iteration at a time and uses a combinational multiplier and adder. After lowering into the hardware dialects `comb` and `seq`, the multiplier and adder have become combinational operators, the running sum has become a register, and the loop counter has become a second register that addresses the memory. Unrolling or pipelining the loop would produce different hardware. Static type checks across these dialects can reject malformed transformations and incompatible operands early, while functional correctness and physical realization still require checks that static types cannot express.
 
-[^fn-hardware-ssa-c04]: **Static single assignment (SSA) in hardware IRs**: Many software IRs give each value exactly one definition, a form called SSA. In the CIRCT dialects `hw`, `comb`, and `seq`, those values stand for wires, so the rule means that each wire has one driver. Hardware also needs feedback, as when a counter's register feeds the adder that computes its next value. CIRCT permits such cycles, and separate checks reject the illegal ones that pass through no register.
+[^fn-hardware-ssa-c04]: **Static single assignment (SSA) in hardware IRs**: Each value in MLIR has exactly one definition, a form called SSA. The definition is either the result of an operation, such as a `comb` adder, or an argument, such as an input of an `hw` module. The rule applies to values in the IR. What may drive a hardware connection depends on the operations that represent it. Hardware also needs feedback, as when a counter's `seq` register feeds the adder that computes its next value. CIRCT can represent such a cycle, and finding loops that pass through no register is a separate check.
 
-When a workflow operates on raw RTL source and not on a typed IR, modifying a handshake requires connecting a signal's declaration to the statements that read or drive it, even when they sit far apart in the source file. A method that reads a limited window of text may never see the declaration and its use together. For a method that follows a limited number of graph edges, the length of the path between the declaration and its use matters instead. A team choosing what to give a model might expect a syntax tree to help, because a tree brings together code that is far apart in the text. In a parse of public benchmark RTL, hardware libraries, and RISC-V cores, that expectation did not hold. The path through the tree from a declaration to its uses is short, but the path to uses of other signals in the same module is just as short. In this corpus, path length alone therefore does not reliably distinguish a signal's own uses from the uses of other signals (@fig-ch04-spatial-semantic-dilation) [@Slang; @VerilogEval; @RTLLM; @Taylor2018BaseJumpSTL; @Kindgren2018SERV; @LowRISCIbex; @Wolf2015PicoRV32]. This comparison does not test whether a method could identify which declaration a use refers to from names, scopes, and node types.
+When a workflow operates on raw RTL source and not on a typed IR, modifying a handshake requires connecting a signal's declaration to the statements that read or drive it, even when they sit far apart in the source file. A method that reads a limited window of text may never see the declaration and its use together. For a method that follows a limited number of graph edges, the length of the path between the declaration and its use matters instead. A team choosing what to give a model might expect a signal's own uses to lie closer to its declaration in a syntax tree than other uses do. We measured those paths in hardware libraries and RISC-V cores from seven public repositories [@PULPCommonCells; @PULPAxi; @ForencichVerilogAxis; @ForencichVerilogAxi; @OpenHWCV32E40PRtl; @UltraEmbeddedRiscv; @GisselquistZipCPU], and the average lengths gave that expectation little support. The path through the tree from a declaration to its uses is short, but on average the path to uses of other signals in the same module is about as short (@fig-ch04-spatial-semantic-dilation). The comparison describes average distances. It does not test whether a method could use distance to pick out a signal's uses, or whether a method could identify which declaration a use refers to from names, scopes, and node types.
 
 ```{python}
 #| echo: false
-# Inline values come from the same per-file CSV used by the figure.
-# Source: data/studies/09-representation-dilation/measure_representation_dilation.py
+# Inline values come from the files used by the figure.
+# Source: data/studies/32-tree-path-new-files/measure.py
 import csv as _csv4d
 import json as _json4d
-import re as _re4d
 from pathlib import Path as _Path4d
 
-import numpy as _np4d
 import _python.plots as _ap4d
 
 _root4d = _Path4d(_ap4d.__file__).resolve().parents[2]
-_path4d = (
-    _root4d / "book" / "contents" / "chapters" / "04-representations"
-    / "data" / "fig-hardware-representation-dilation.csv"
-)
+_study4d = _root4d / "data" / "studies" / "32-tree-path-new-files"
+_tree4d = _json4d.loads((_study4d / "summary.json").read_text(encoding="utf-8"))
+with (_study4d / "by_file.csv").open(encoding="utf-8") as _fh:
+    _files4d = list(_csv4d.DictReader(_fh))
 
 class _Raw4d:
     """Render inline without quotes, so Quarto emits the text unescaped."""
@@ -477,268 +479,77 @@ class _Raw4d:
     def __repr__(self):
         return self.text
 
-with open(_path4d, encoding="utf-8") as _fh:
-    _lines4d = _fh.read().splitlines()
-_rows4d = list(_csv4d.DictReader(l for l in _lines4d if not l.startswith("#")))
-_meas4d = [r for r in _rows4d if r["status"] == "measured"]
-_ver4d = _re4d.search(r"pyslang (\S+?)\.\s", "\n".join(_lines4d[:3])).group(1)
+def _num4d(value, digits):
+    return _Raw4d(f"{value:.{digits}f}")
 
-def _fit4d(rows, key="mean_token_distance", reps=10_000, seed=20260929):
-    """Log-log OLS slope with a percentile bootstrap over files (as the study)."""
-    rows = [r for r in rows if r[key] != ""]
-    x = _np4d.log10([float(r["tokens"]) for r in rows])
-    y = _np4d.log10([float(r[key]) for r in rows])
-    slope = _np4d.polyfit(x, y, 1)[0]
-    rng = _np4d.random.default_rng(seed)
-    boots = [_np4d.polyfit(x[i], y[i], 1)[0] for i in (rng.integers(0, x.size, x.size) for _ in range(reps))]
-    lo, hi = _np4d.percentile(boots, [2.5, 97.5])
-    return slope, lo, hi
+def _pct4d(value):
+    return _Raw4d(f"{100 * value:.0f}")
 
-dil_measured = len(_meas4d)
-dil_tree_files = sum(bool(r["mean_tree_distance"]) for r in _meas4d)
-dil_tree_pairs = _Raw4d(f"{sum(int(r['tree_pairs']) for r in _meas4d):,}")
-dil_pyslang = _Raw4d(_ver4d)
-dil_slope, dil_slope_lo, dil_slope_hi = (
-    _Raw4d(f"{v:.2f}") for v in _fit4d(_meas4d)
+dil_in_run, dil_measured, dil_compared = (
+    _tree4d[k] for k in ("files_in_run", "files_measured", "files_compared")
 )
+dil_tree_files = _tree4d["tree_path_fit"]["n"]
+dil_pyslang = _Raw4d(_tree4d["pyslang"])
+_fit4d = _tree4d["token_distance_fit"]
+dil_slope = _num4d(_fit4d["slope"], 2)
+dil_slope_lo, dil_slope_hi = (_num4d(v, 2) for v in _fit4d["slope_ci95"])
+dil_path_lo, dil_path_hi = (_num4d(v, 1) for v in _tree4d["tree_path_range"])
+dil_path_median = _num4d(_tree4d["median_file_path_own"], 1)
 
-# Concentration and weighting sensitivity for the same pairs.
-_pairs4d = [int(r["tree_pairs"]) for r in _meas4d]
-_top4d = max(_meas4d, key=lambda r: int(r["tree_pairs"]))
-assert _top4d["source_path"].endswith("bsg_scatter_gather.sv")
-dil_median_tokens = _Raw4d(f"{_np4d.median([float(r['tokens']) for r in _meas4d]):.0f}")
-dil_top_share = _Raw4d(f"{100 * max(_pairs4d) / sum(_pairs4d):.0f}")
-dil_bound_pct = _Raw4d(
-    f"{100 * sum(int(r['name_refs_bound']) for r in _meas4d) / sum(int(r['name_refs']) for r in _meas4d):.0f}"
-)
-_sem4d = [int(r["semantic_errors_in_file"]) for r in _meas4d]
-dil_sem_files = sum(n > 0 for n in _sem4d)
-dil_sem_errors = sum(_sem4d)
+_main4d = _tree4d["primary_ratio"]
+dil_ratio = _num4d(_main4d["median"], 3)
+dil_ratio_lo, dil_ratio_hi = (_num4d(v, 3) for v in _main4d["ci95"])
+assert _main4d["ci95"][0] <= 1 <= _main4d["ci95"][1]  # the plan ties the wording to this
+dil_pairs_compared, dil_pairs_measured = (f"{_tree4d[k]:,}" for k in ("pairs_compared", "def_use_pairs"))
+_dec4d = max((r for r in _files4d if r["ratio"]), key=lambda r: float(r["related_tree"]) - float(r["unrelated_tree"]))
+assert _dec4d["source_path"].endswith("riscv_decoder.v")
+dil_dec_own, dil_dec_other = (_num4d(float(_dec4d[k]), 1) for k in ("related_tree", "unrelated_tree"))
+_own4d = [float(r["mean_tree_distance"]) for r in _files4d if r["mean_tree_distance"]]
+assert sum(8 <= v <= 14 for v in _own4d) > 0.85 * len(_own4d) and sum(v > 21 for v in _own4d) == 2  # alt text
+dil_nearer = _pct4d(_tree4d["share_other_uses_no_farther"]["median"])
+dil_tied = _pct4d(_tree4d["share_other_uses_tied"]["median"])
 
-# Source: data/studies/23-representation-access/summarize.py
-with open(
-    _root4d / "data" / "studies" / "23-representation-access"
-    / "derived" / "summary.json",
-    encoding="utf-8",
-) as _fh:
-    _access4d = _json4d.load(_fh)
-assert _access4d["exact_token_tree_matched_pairs"] == sum(_pairs4d)
-_budget4d = next(
-    r for r in _access4d["selected_budget_sensitivity"]
-    if r["budget_tokens"] == 256
-)
-dil_cov_pair = _Raw4d(f"{100 * _budget4d['pair_weighted_coverage']:.0f}")
-dil_cov_file = _Raw4d(f"{100 * _budget4d['equal_file_weighted_coverage']:.0f}")
-_tree_rows4d = [r for r in _meas4d if r["mean_tree_distance"]]
-dil_short_files = _Raw4d(
-    f"{100 * sum(int(r['tokens']) <= 256 for r in _tree_rows4d) / len(_tree_rows4d):.0f}"
-)
-# The prose calls 256 the widest of the five budgets and the paths "near ten".
-_budgets4d = _access4d["selected_budget_sensitivity"]
-assert len(_budgets4d) == 5
-assert max(_budgets4d, key=lambda r: abs(r["difference_percentage_points"])) is _budget4d
-assert round(_np4d.median([float(r["mean_tree_distance"]) for r in _tree_rows4d])) == 10
+_repos4d = _tree4d["ratio_by_repository"]
+_zip4d = _repos4d["ZipCPU"]
+_rest4d = [abs(v["median"] - 1) for k, v in _repos4d.items() if k != "ZipCPU"]
+assert len(_rest4d) == 6 and max(_rest4d) < 0.003 and _zip4d["ci95"][0] > 1.01
+dil_zip = _num4d(_zip4d["median"], 3)
+dil_zip_lo, dil_zip_hi = (_num4d(v, 3) for v in _zip4d["ci95"])
 
-# Different-signal baseline for both distances. Its thresholds are post hoc.
-# Source: data/studies/09-representation-dilation/measure_tree_baseline.py
-with open(
-    _root4d / "data" / "studies" / "09-representation-dilation"
-    / "tree_baseline_summary.json",
-    encoding="utf-8",
-) as _fh:
-    _treebase4d = _json4d.load(_fh)
-assert _treebase4d["separates"] is False  # the prose below reports this post-hoc null
-_base4d = _treebase4d["all"]
-dil_base_files = _base4d["files"]
-dil_base_related = _Raw4d(f"{_base4d['median_file_mean_related']:.1f}")
-dil_base_unrelated = _Raw4d(f"{_base4d['median_file_mean_unrelated']:.1f}")
-dil_base_ratio = _Raw4d(f"{_base4d['median_ratio']:.3f}")
-dil_base_ratio_lo, dil_base_ratio_hi = (
-    _Raw4d(f"{v:.3f}") for v in _base4d["median_ratio_ci95"]
-)
-dil_base_longer = _Raw4d(f"{100 * _base4d['median_file_share_longer']:.0f}")
-dil_base_tied = _Raw4d(f"{100 * _base4d['median_file_share_tied']:.0f}")
-dil_base_shorter = _Raw4d(f"{100 * _base4d['median_file_share_shorter']:.0f}")
-dil_base_pooled_tied = _Raw4d(f"{100 * _base4d['pooled_share_tied']:.0f}")
-dil_base_shared = _Raw4d(
-    f"{100 * _base4d['median_file_share_candidates_sharing_statement']:.0f}"
-)
-dil_thr_ratio = _Raw4d(f"{_treebase4d['thresholds']['median_ratio_ci95_low_above']:.2f}")
-dil_thr_prob = _Raw4d(
-    f"{_treebase4d['thresholds']['median_prob_unrelated_longer_ties_half_at_least']:.2f}"
-)
-dil_base_token_ratio = _Raw4d(f"{_base4d['median_token_ratio']:.2f}")
-_outside4d = _treebase4d["pairs_outside_any_module"]
-assert len(_outside4d["files"]) == 1  # the footnote names one package file
-dil_base_outside = _outside4d["pairs"]
-dil_base_module_lca = _Raw4d(
-    f"{100 * _treebase4d['lowest_common_ancestor_kinds_share']['ModuleDeclaration']:.0f}"
-)
-_nest4d = _treebase4d["scope"]["nested_below_module"]
-_nestfiles4d = _treebase4d["scope"]["files_with_at_least_10_nested_pairs"]
-dil_nest_share = _Raw4d(
-    f"{100 * _nest4d['pairs'] / (_nest4d['pairs'] + _treebase4d['scope']['module_level']['pairs']):.0f}"
-)
-dil_nest_pairs = f"{_nest4d['pairs']:,}"
-dil_nest_related = _Raw4d(f"{_nest4d['mean_related']:.1f}")
-dil_nest_unrelated = _Raw4d(f"{_nest4d['mean_unrelated']:.1f}")
-dil_nest_ratio = _Raw4d(f"{_nest4d['ratio']:.2f}")
-dil_nest_longer = _Raw4d(f"{100 * _nest4d['share_longer']:.0f}")
-dil_nest_files = _nestfiles4d["files"]
-dil_nest_file_ratio = _Raw4d(f"{_nestfiles4d['median_ratio']:.2f}")
-dil_nest_file_lo, dil_nest_file_hi = (
-    _Raw4d(f"{v:.2f}") for v in _nestfiles4d["median_ratio_ci95"]
-)
+_kinds4d = _tree4d["pairs_by_common_ancestor"]
+assert sum(v["pairs"] for v in _kinds4d.values()) == _tree4d["pairs_compared"]
+dil_module_lca = _pct4d(_kinds4d["module"]["pairs"] / _tree4d["pairs_compared"])
+_below4d = _tree4d["pairs_below_module"]
+dil_below_share = _pct4d(_below4d["pairs"] / _tree4d["pairs_compared"])
+dil_below_ratio = _num4d(_below4d["ratio"], 2)
+
+def _bound4d(rows):
+    return sum(int(r["name_refs_bound"]) for r in rows) / sum(int(r["name_refs"]) for r in rows)
+
+_axi4d = [r for r in _files4d if r["corpus"] == "axi"]
+dil_bound_pct = _pct4d(_bound4d(_files4d))
+dil_bound_axi = _pct4d(_bound4d(_axi4d))
+assert min(
+    _bound4d([r for r in _files4d if r["corpus"] == k]) for k in _repos4d if k != "axi"
+) > 0.86
+assert sum(int(r["semantic_errors_in_file"]) for r in _axi4d) > 0.99 * _tree4d["semantic_errors"]
 ```
 
-Token distance is the difference between the positions of a declaration and a use in the file's sequence of lexical tokens. Tree distance counts edges along the syntax-tree path between the same declaration and use. To find that path, we climb from both nodes toward the root until the two climbs meet. For `{python} dil_base_module_lca`% of the declaration-use pairs in the same-module comparison, the climbs meet only at the enclosing module, which also contains the other signals in the comparison. We identified each signal's own uses by name binding, which resolves names to declarations under the language's scope rules. Neither distance determined those bindings.
+Token distance is the absolute difference between the positions of a declaration and a use in the file's sequence of tokens. We count the distinct positions in the file at which the parser reports a token. Apart from its arguments, everything a macro expands to counts as at most one position, and text included from other files does not count. Tree distance counts edges along the syntax-tree path between the same declaration and use. To find that path, we climb from both nodes toward the root until the two climbs meet. For `{python} dil_module_lca`% of the declaration-use pairs we compared, the climbs meet only at the enclosing module, which also contains the other signals in the comparison. Two of the files hold SystemVerilog interfaces, which we count as modules here. We identified each signal's own uses by name binding, which resolves names to declarations under the language's scope rules. Neither distance determined those bindings.
 
-![**A short path in the syntax tree does not identify the right signal.** (a) The mean distance in tokens from a declaration to its uses grows almost in proportion to file length, with a log-log slope of `{python} dil_slope` (95% bootstrap interval `{python} dil_slope_lo` to `{python} dil_slope_hi`). (b) The mean tree path stays near ten edges. The dashed line marks a definition-use graph, which has one edge per pair by construction. (c) In most files, the path to a signal's own uses is about as long as the path to uses of a different signal. Each point is one file, parsed with pyslang `{python} dil_pyslang` [@Slang; @VerilogEval; @RTLLM].](images/fig-hardware-representation-dilation){#fig-ch04-spatial-semantic-dilation width="100%" fig-alt="Three-panel scatter chart of hardware source files from six corpora, each drawn with its own marker shape, hollow for benchmark files and filled for production-oriented files. (a) Mean declaration-to-use distance in tokens rises along a fitted line that tracks file length. (b) Mean path length in syntax-tree edges stays in a narrow, nearly flat band near ten edges, above a dashed line at one edge marking the definition-use graph. (c) On linear axes, the mean tree path to a signal's own uses is plotted against the mean tree path to uses of a different signal, and most files lie close to the dashed line of equal distance."}
+![**The syntax-tree path to a signal's own uses is about as long as the path to uses of other signals.** Each point is one file, parsed with pyslang `{python} dil_pyslang` [@Slang]. (a) Across files, mean token distance from a declaration to its uses rises almost in proportion to file length, with a log-log slope of `{python} dil_slope` (95% bootstrap interval `{python} dil_slope_lo` to `{python} dil_slope_hi`). (b) Mean tree path rises far more slowly. The dashed line marks a declaration-to-reference graph, with one edge per pair. (c) Within modules, most files lie near the line of equal length. Filled stars mark ZipCPU, the only repository whose median ratio of the other-signal path to the own-use path differs from one by more than 1%.](images/fig-tree-path-comparison){#fig-ch04-spatial-semantic-dilation width="100%" fig-alt="Three scatter charts of hardware source files from seven repositories, each repository with its own marker. (a) Mean declaration-to-use distance in tokens rises along a fitted line as files grow, on logarithmic axes. (b) Mean path length in syntax-tree edges lies between about 8 and 14 edges for most files and reaches about 30 for two, plotted against file length on logarithmic axes and above a dashed line at one edge marking the declaration-to-reference graph. (c) On linear axes, the mean tree path to a signal's own uses is plotted against the mean tree path to uses of other signals. Most files lie close to the dashed line of equal length, and one lies far above it."}
 
-In panel (a), a token sequence separates a declaration from its uses by all the intervening source text, so the separation grows as the file grows. A slope near 1 says little about code structure, however, because any two points a fixed fraction of the file apart would give a slope of 1, whether or not they concern the same signal.
+In panel (a), the mean separation is larger in longer files. A slope near 1 says little about code structure, however, because any two points separated by the same nonzero fraction of each file would give a slope of 1, whether or not they concern the same signal.
 
-The flat band in panel (b) might suggest that tree distance alone is enough to identify a declaration's uses, since a tree path stays near ten edges even in the longest files. Panel (c) shows why it is not. For `{python} dil_base_files` files we compared each declaration's paths to its own uses with its paths to uses of a different signal in the same module. Across files, the median mean path is `{python} dil_base_related` edges in the first case and `{python} dil_base_unrelated` in the second. The median per-file ratio of different-signal to own-use mean paths is `{python} dil_base_ratio` (95% bootstrap interval `{python} dil_base_ratio_lo` to `{python} dil_base_ratio_hi`). Token distance does no better, with a median ratio of `{python} dil_base_token_ratio`.[^fn-dilation-sampling-c04]
+The nearly flat band in panel (b) might suggest that a short tree path is enough to pick out a declaration's uses, since the mean path stays between `{python} dil_path_lo` and `{python} dil_path_hi` edges in all `{python} dil_tree_files` files with a measured tree path. Panel (c) shows that uses of other signals are about as close. In each of `{python} dil_compared` files, we divided the mean path to uses of other signals in the same module by the mean path to the signal's own uses. The median ratio is `{python} dil_ratio` (95% bootstrap interval `{python} dil_ratio_lo` to `{python} dil_ratio_hi`), so the two paths were about equally long. An earlier comparison on other files gave a ratio of 0.999. We also pooled the sampled uses of other signals in each file and computed the share that were no farther from the declaration than the signal's own use. The median share across files was `{python} dil_nearer`%. Single files can depart from this pattern in either direction. In a RISC-V instruction decoder, the point farthest above the line, the mean path is `{python} dil_dec_own` edges to a signal's own uses and `{python} dil_dec_other` to uses of other signals. ZipCPU differs slightly from the other six repositories, with a median ratio of `{python} dil_zip` (`{python} dil_zip_lo` to `{python} dil_zip_hi`).[^fn-dilation-sampling-c04]
 
-[^fn-dilation-sampling-c04]: **Measurement scope**: Panel (a) plots all `{python} dil_measured` files, panel (b) the `{python} dil_tree_files` with recoverable tree paths, and panel (c) the `{python} dil_base_files` that also have a different-signal pair to compare. The original file-selection rule for the BaseJump and Ibex subsets was not recorded. Required BaseJump parameters were set to 4 for elaboration. Name binding resolved `{python} dil_bound_pct`% of same-file signal references, and the unbound remainder is not measured; `{python} dil_sem_files` measured files carry `{python} dil_sem_errors` semantic errors from that elaboration. Bootstrap intervals resample files within this corpus; related files and shared templates limit their interpretation as evidence about hardware beyond it. The baseline comparison is post hoc. We set the criteria for calling the two kinds of pair separated after an earlier estimate of the same ratio was known. The bootstrap interval for the median ratio had to lie entirely above `{python} dil_thr_ratio`, and the median probability across files that a different-signal path is the longer one, counting ties as half, had to reach `{python} dil_thr_prob`. The result therefore describes this corpus and tests no prediction. The comparison also omits the `{python} dil_base_outside` pairs in the functions of one package file, which no module encloses, although panel (b) plots them.
+[^fn-dilation-sampling-c04]: **How we made the comparison**: An earlier study of other files also found a ratio near one, but we had set its cutoffs after seeing an estimate and had not logged its first runs, and it failed our audit. We therefore planned this comparison before measuring any distance and set no cutoff. The repositories are a convenience sample, and files from one repository are not independent. We used every Verilog and SystemVerilog file in the folders we named, `{python} dil_in_run` after removing one duplicate. Of these, `{python} dil_measured` have a declaration and a use to measure, counting the arguments of functions and tasks as signals, `{python} dil_tree_files` have a tree path for at least one pair, and `{python} dil_compared` can be compared. A pair enters the comparison only when its declaration and use lie in one module and have a tree path, and the module also has a use of another signal with a tree path to its own declaration there, which leaves `{python} dil_pairs_compared` of `{python} dil_pairs_measured` pairs. For each of them, we compared up to twenty syntax nodes that use other signals, sampled at random when there were more. We averaged those paths for each pair and then averaged the pairs in each file. The median share of sampled uses that tied with the signal's own use was `{python} dil_tied`%. To estimate how many uses the parser resolved, we looked at names in expressions that are spelled like a signal declared in the same file. At `{python} dil_bound_pct`% of them, the parser had resolved an expression at that position to a declaration. This check compares positions and does not confirm that each name was resolved to the right signal. The share was `{python} dil_bound_axi`% in the `axi` library, where the parser also reported nearly all of its semantic errors, and at least 86% in every other repository. We did not test what caused the lower share. The parser skipped modules whose definitions were missing, and we set one required parameter to 4 so that its file would load.
 
-When the two climbs meet only at the module, a path to a use of another signal can pass through the same ancestor and be just as short. About `{python} dil_nest_share`% of compared pairs meet below the module, inside a local block. Among the `{python} dil_nest_files` files with at least ten such pairs, the median ratio is `{python} dil_nest_file_ratio`, so paths to uses of different signals are typically longer there. Part of that gap may arise because a declaration and its own use must share a local block to enter this comparison, while a use of a different signal can lie elsewhere in the module.[^fn-dilation-baseline-c04]
+When the two climbs meet only at the module, a path to a use of another signal can pass through the same ancestor and be just as short. About `{python} dil_below_share`% of the compared pairs meet below the module, inside a smaller construct such as a generate region, a loop, or a function declaration. Pooled across files, the mean path for those pairs to uses of other signals is `{python} dil_below_ratio` times as long as the path to the signal's own uses. Part of that gap may arise because a declaration and its own use must share that construct to enter this group, while a use of another signal can lie elsewhere in the module.
 
-[^fn-dilation-baseline-c04]: **Baseline and corpus skew**: For each declaration-use pair, we compare up to twenty different-signal paths, sampling at random when more are available. The median file shares are `{python} dil_base_longer`% strictly longer, `{python} dil_base_tied`% tied, and `{python} dil_base_shorter`% strictly shorter. The median file holds `{python} dil_median_tokens` tokens, while one generated library file (`bsg_scatter_gather.sv`) supplies `{python} dil_top_share`% of all `{python} dil_tree_pairs` pairs, so a 256-token window covers `{python} dil_cov_pair`% of pairs equally weighted versus `{python} dil_cov_file`% weighted by file.
+These measurements cover only pairs whose declaration and use sit in the same file, and panel (c) covers only pairs within one module. The connections that a handshake edit follows from one module to another therefore lie outside the comparison, as do parameters, types, and genvars. Within that scope, uses of other signals were on average about as near in the tree as a signal's own uses. We did not plan the same comparison for token distance. A declaration-to-reference graph connects each reference directly to its declaration by construction, although this parse does not measure such a graph. To identify what drives a signal, a method must also recover driver or dataflow relationships. It can derive them from the syntax and the bindings, or a representation can supply them as edges, such as the data edges in ProGraML, which also includes control and call edges [@CumminsEtAl2021ProGraML], or the links from SSA operands to their defining values in CIRCT. A handshake edit across modules requires both kinds of relationship, along with the port bindings that carry a signal through the hierarchy.
 
-These measurements cover only pairs whose declaration and use sit in the same file, so the connections that a handshake edit follows across module boundaries lie outside them, as do parameters, types, and genvars. The files are a convenience corpus of `{python} dil_measured` files at pinned commits. Within that scope, neither token distance nor tree distance is enough on its own to tell a method which statements read or drive a signal. A definition-use graph makes that binding explicit by construction, placing one edge where a use binds to a declaration and none to an unrelated signal at any file length. This parse does not measure a definition-use graph. Program graphs built for learned compiler analysis, such as ProGraML, record that direct connectivity through explicit control, data, and call edges [@CumminsEtAl2021ProGraML]. In CIRCT, SSA operands supply the same direct connectivity for transformations that must preserve which values feed which operations.
-
-```{python}
-#| echo: false
-# Inline values come from the same per-module CSV used by the figure.
-# Source: data/studies/02-ast-complexity-cliff/plot_ast_complexity_measured.py
-import statistics as _st4e
-
-with open(
-    _root4d / "data" / "studies" / "02-ast-complexity-cliff"
-    / "hardware_ast_complexity_measured.csv",
-    encoding="utf-8",
-) as _fh:
-    _ast4e = list(_csv4d.DictReader(_fh))
-
-def _med4e(rows):
-    return _st4e.median(int(r["concrete_syntax_nodes"]) for r in rows)
-
-def _repo4e(name):
-    return [r for r in _ast4e if r["dataset_name"] == name]
-
-def _ref_pct4e(name):
-    rows = _repo4e(name)
-    return 100 * sum(int(r["internal_hierarchy_depth"]) > 1 for r in rows) / len(rows)
-
-def _substantive4e(row):
-    """True if the file has a parser diagnostic beyond a missing final newline."""
-    codes = [c for c in row["syntax_diagnostic_codes"].split(";") if c]
-    return any(c != "DiagCode(NewlineEOF)" for c in codes)
-
-_bench4e = [r for r in _ast4e if r["corpus_category"] == "AI benchmark reference RTL"]
-_prod4e = [r for r in _ast4e if r["corpus_category"] == "Production-oriented open RTL"]
-_benchrepos4e = ["VerilogEval", "RTLLM"]
-_prodrepos4e = ["VeeR EH1", "CV32E40P", "OpenTitan", "BlackParrot"]
-assert len(_bench4e) + len(_prod4e) == len(_ast4e)
-
-ast_modules = _Raw4d(f"{len(_ast4e):,}")
-ast_bench_median = _Raw4d(f"{_med4e(_bench4e):,.0f}")
-ast_prod_median = _Raw4d(f"{_med4e(_prod4e):,.0f}")
-_ratio4e = _med4e(_prod4e) / _med4e(_bench4e)
-ast_ratio = _Raw4d(f"{_ratio4e:.1f}")
-ast_ot_share = _Raw4d(f"{100 * len(_repo4e('OpenTitan')) / len(_prod4e):.0f}")
-ast_med_ve, ast_med_rtllm, ast_med_veer, ast_med_cv32, ast_med_ot, ast_med_bp = (
-    _Raw4d(f"{_med4e(_repo4e(n)):,.0f}") for n in _benchrepos4e + _prodrepos4e
-)
-_repo_ratio4e = _st4e.median(_med4e(_repo4e(n)) for n in _prodrepos4e) / _st4e.median(
-    _med4e(_repo4e(n)) for n in _benchrepos4e
-)
-ast_repo_ratio = _Raw4d(f"{_repo_ratio4e:.1f}")
-_veer_lib4e = sum(
-    r["source_path"].endswith(("mem_lib.sv", "beh_lib.sv")) for r in _repo4e("VeeR EH1")
-)
-ast_veer_lib_pct = _Raw4d(f"{100 * _veer_lib4e / len(_repo4e('VeeR EH1')):.0f}")
-ast_med_veer_core = _Raw4d(
-    "{:,.0f}".format(
-        _med4e(
-            [
-                r
-                for r in _repo4e("VeeR EH1")
-                if not r["source_path"].endswith(("mem_lib.sv", "beh_lib.sv"))
-            ]
-        )
-    )
-)
-_diag4e = sum(int(r["syntax_diagnostic_count"]) > 0 for r in _prod4e)
-ast_diag_pct = _Raw4d(f"{100 * _diag4e / len(_prod4e):.0f}")
-_ratio_clean4e = _med4e([r for r in _prod4e if not _substantive4e(r)]) / _med4e(
-    [r for r in _bench4e if not _substantive4e(r)]
-)
-ast_clean_ratio = _Raw4d(f"{_ratio_clean4e:.1f}")
-ast_med_flagged = _Raw4d(f"{_med4e([r for r in _prod4e if _substantive4e(r)]):,.0f}")
-ast_med_unflagged = _Raw4d(f"{_med4e([r for r in _prod4e if not _substantive4e(r)]):,.0f}")
-# Source: data/studies/02-ast-complexity-cliff/sensitivity_include_dirs.py
-with open(
-    _root4d / "data" / "studies" / "02-ast-complexity-cliff"
-    / "hardware_ast_complexity_include_sensitivity.json",
-    encoding="utf-8",
-) as _fh:
-    _incl4e = _json4d.load(_fh)["pooled"]
-assert _incl4e["modules"] == len(_ast4e)
-ast_incl_ratio = _Raw4d(f"{_incl4e['pooled_ratio']:.1f}")
-ast_incl_clean_ratio = _Raw4d(f"{_incl4e['clean_ratio']:.1f}")
-_written4e = _incl4e["written_tokens"]
-assert round(_written4e["ratio_plain"], 1) == round(_written4e["ratio_include_path"], 1)
-ast_written_ratio = _Raw4d(f"{_written4e['ratio_plain']:.1f}")
-_bp_rows4e = _repo4e("BlackParrot")
-assert all(_substantive4e(r) for r in _bp_rows4e)
-ast_bp_modules = len(_bp_rows4e)
-_refs4e = [_ref_pct4e(n) for n in _prodrepos4e]
-ast_ref_ve = _Raw4d(f"{_ref_pct4e('VerilogEval'):.0f}")
-ast_ref_rtllm = _Raw4d(f"{_ref_pct4e('RTLLM'):.0f}")
-ast_ref_lo = _Raw4d(f"{min(_refs4e):.0f}")
-ast_ref_hi = _Raw4d(f"{max(_refs4e):.0f}")
-_depths4e = [int(r["internal_hierarchy_depth"]) for r in _prod4e]
-ast_depth_max = max(_depths4e)
-ast_depth_median = _Raw4d(f"{_st4e.median(_depths4e):.0f}")
-
-def _clock_pct4e(rows):
-    return 100 * sum(int(r["clock_like_event_signal_count"]) >= 2 for r in rows) / len(rows)
-
-ast_clock_prod = _Raw4d(f"{_clock_pct4e(_prod4e):.1f}")
-ast_clock_bench = _Raw4d(f"{_clock_pct4e(_bench4e):.1f}")
-
-# fig-alt cannot run inline code, so these guard its literal values.
-assert (_med4e(_bench4e), _med4e(_prod4e), round(_ratio4e, 1)) == (168, 1125, 6.7)
-assert (round(min(_refs4e)), round(max(_refs4e)), ast_depth_max) == (45, 63, 13)
-```
-
-Following a handshake across a module boundary also requires tracing port bindings through the hierarchy. Same-file signal separation therefore captures only part of the structural gap between benchmark leaf modules and production-oriented RTL.
-
-### Benchmark Modules and Production-Oriented RTL {#sec-benchmark-production-rtl}
-
-Generation benchmarks such as VerilogEval and RTLLM evaluate models mostly on compact, self-contained modules [@VerilogEval; @RTLLM], whereas production hardware also relies on deep module hierarchies and, as a matter of common design practice, on multiple clock domains and complex bus interfaces.
-
-A second parse compares module size and hierarchy between the two groups, covering `{python} ast_modules` SystemVerilog module declarations across six public repositories at pinned commits [@VerilogEval; @RTLLM; @LowRISC2026OpenTitanRepo; @OpenHW2026CV32E40PRepo; @CHIPSAlliance2026VeeREH1Repo; @BlackParrot2026Repo]. In the pooled comparison, the production-oriented modules are larger, and their chains of source-level module references run deeper (@fig-ch04-ast-complexity-cliff). Module size is the number of concrete syntax nodes, with tokens as leaves. Hierarchy is measured by the depth of those references. The parse does not measure clock domains or bus interfaces, and its production-oriented open RTL is not a sample of commercial designs.
-
-<!-- arch2-allow: figure-placement-override Top-only placement deferred the readable stacked figure sixteen pages past its discussion and blocked later figures. -->
-![**Production-oriented open RTL has larger modules and deeper reference chains.** (a) Syntax nodes and tokens per module separate benchmark reference RTL (median `{python} ast_bench_median`) from production-oriented open RTL (median `{python} ast_prod_median`), a `{python} ast_ratio`$\times$ module-weighted gap. (b) A larger share of modules references a uniquely defined local child in each production-oriented repository than in VerilogEval or RTLLM. Source-reference chains reach a depth of `{python} ast_depth_max`, which is not elaborated instance depth [@VerilogEval; @RTLLM].](images/fig-ch04-ast-complexity-cliff){#fig-ch04-ast-complexity-cliff width="100%" fig-pos="!htbp" fig-alt="Two vertically stacked charts comparing AI benchmark reference RTL with production-oriented open RTL. (a) Empirical cumulative distribution of concrete syntax nodes and tokens per module on a log scale, with the benchmark curve centered near 168 nodes and the production curve near 1,125 nodes, a 6.7 times median gap. (b) Horizontal bar chart of the share of source modules that reference a uniquely defined local child, rising from 0 percent for VerilogEval and 16 percent for RTLLM to 45 to 63 percent for VeeR EH1, CV32E40P, BlackParrot, and OpenTitan. Maximum source-reference depth ranges from 1 to 13; elaborated instance depth is not measured."}
-
-The median benchmark reference module has `{python} ast_bench_median` syntax nodes, against `{python} ast_prod_median` for the pooled production-oriented modules, a gap of about `{python} ast_ratio`$\times$. The size of the gap depends on how repositories are pooled and parsed, but it never closed in the variants we tried. Individual repositories can still overlap, as the median VeeR EH1 module is smaller than the median RTLLM module until two library files are set aside.[^fn-ast-parse-sensitivity-c04]
-
-[^fn-ast-parse-sensitivity-c04]: **Repository and parser sensitivity**: The gap is `{python} ast_repo_ratio`$\times$ across repository medians and `{python} ast_incl_ratio`$\times$ when repository include directories are added. OpenTitan accounts for `{python} ast_ot_share`% of the production pool. Excluding files flagged for any parser diagnostic other than a missing final newline gives `{python} ast_clean_ratio`$\times$, and written tokens before macro expansion hold at `{python} ast_written_ratio`$\times$. The median module holds `{python} ast_med_ve` syntax nodes in VerilogEval and `{python} ast_med_rtllm` in RTLLM, against `{python} ast_med_veer` in VeeR EH1, `{python} ast_med_cv32` in CV32E40P, `{python} ast_med_ot` in OpenTitan, and `{python} ast_med_bp` in BlackParrot. Two library files supply `{python} ast_veer_lib_pct`% of the VeeR modules, and setting them aside raises the VeeR median to `{python} ast_med_veer_core`. Parser diagnostics touch `{python} ast_diag_pct`% of production-oriented modules; dropping flagged files removes larger modules (median `{python} ast_med_flagged` versus `{python} ast_med_unflagged`, including all `{python} ast_bp_modules` BlackParrot modules), whereas include-path repair yields `{python} ast_incl_clean_ratio`$\times$ among unflagged modules.
-
-Within these six repositories, source-level hierarchy separates the two groups as well. No VerilogEval module references a uniquely defined local submodule, and in RTLLM `{python} ast_ref_rtllm`% of modules do. Across the four production-oriented repositories, by contrast, the share runs from `{python} ast_ref_lo`% to `{python} ast_ref_hi`%. Those source-reference chains reach `{python} ast_depth_max` levels even though the median production-oriented module sits at depth `{python} ast_depth_median`, and source syntax alone does not bound elaborated instance depth. Clock-domain boundaries remain unmeasured as well. Although the parse found two or more event signals with clock-like names in `{python} ast_clock_prod`% of production-oriented modules against `{python} ast_clock_bench`% of benchmark modules, a name-based count cannot identify a clock domain. Even on hierarchy alone, a high pass rate on flat leaf modules says little about whether a generator can keep port bindings, parameter overrides, and timing constraints consistent across a deep hierarchy.
-
-::: {.callout-law title="The Streetlight Effect in Hardware AI Benchmarks"}
-**The classical principle:** Inquiry tends to search where measurement is convenient rather than where the answer lies [@Kaplan1964ConductOfInquiry].
-
-**What goes wrong:** A benchmark suite whose modules are easy to generate and check measures the easy case, however many modules it contains. Module size and reference depth alone do not establish how hard a module is to generate or check. Flat leaf modules leave untested the module hierarchies found in production-oriented RTL, as well as the multiple clock domains and bus interfaces on which integrated designs depend. This parse cannot identify those clock domains or bus interfaces.
-
-**What to do instead:** Claims about generative tools for multiclock system-on-chip designs, hierarchical interconnects, or physical floorplans need evaluations that exercise those structures. An isolated-module benchmark remains useful for a task confined to that scope (@sec-law-streetlight-effect in @sec-appendix-b-laws-paradoxes).
-:::
-
-The two parses show which relationships a representation leaves implicit and how much module size and reference depth differ between the benchmark files and the production-oriented repositories examined here. They do not measure how hard those relationships are to recover, or show which representation makes a learned model perform better. Whether a sequence model recovers distant dependencies depends on its context length and training, and a graph's direct edges do not establish correct handshakes or physical timing. The useful design choice is which relationships to expose directly and which to recover through additional sources and checks. That choice changes again as the design moves between abstraction levels.
+The path comparison does not measure how hard these relationships are to recover, or show which representation makes a learned model perform better. Whether a sequence model recovers distant dependencies depends on its context length and training, and a graph's direct edges do not establish correct handshakes or physical timing. The useful design choice is which relationships to expose directly and which to recover through additional sources and checks. That choice changes again as the design moves between abstraction levels.
 
 ### Abstraction Levels and Tool Inputs
 
@@ -799,7 +610,7 @@ An action $a$, such as changing a compiler schedule or cache capacity, proposes 
 
 An agent can use the state and its evidence record to retrieve an applicable design note, request a new measurement when a dependency changes, and retain a checked result for later work. Yet storing a predicted successor does not make it an executed candidate. For example, a proposed floorplan must return to the native placement database and pass legalization before its coordinates describe a legal layout.[^fn-eda-legalization-c04] If the state omits an electrical relationship entirely, checks that read only syntax can miss a serious physical defect, as the level-shifter example illustrates.
 
-[^fn-eda-legalization-c04]: **Placement legalization**: In EDA, global placement algorithms position standard cells and macros continuously, often producing cell overlaps and off-grid positions. Legalization snaps cells into discrete, nonoverlapping rows and power rails without violating minimum spacing design rules. In learned floorplanning, continuous coordinates that look good before legalization can lose routability or timing once cells are snapped into rows, an analogous gap between a continuous proposal and a legal design.
+[^fn-eda-legalization-c04]: **Placement legalization**: In EDA, global placement algorithms position standard cells and macros continuously, often producing cell overlaps and off-grid positions. Placement tools put standard cells on legal sites in rows without overlap, align them with the power rails, and place hard macros according to their grid, orientation, spacing, and blockage rules. Engineers perform full design-rule checking after routing. In learned floorplanning, a tool may have to move blocks to legal positions, which can reduce routability or worsen timing.
 
 ::: {.callout-failure-mode title="The missing level shifter"}
 **The trap.** A text-based HDL netlist connecting a low-voltage core domain to higher-voltage I/O pads can pass structural syntax checks despite being electrically unsound.
@@ -831,6 +642,8 @@ A method needs to know which information it can use now, which changes it can ex
 **The application:** Before handing a problem to a method, list the interface contracts, power domains, timing constraints, and other relationships the decision depends on, and confirm that each is encoded or linked to its governing source and check. In the mapping study, for example, the schedule's representation should carry the numerical behavior the kernel must preserve and link it to the check that compares the compiled kernel's output with a reference.
 :::
 
+The team can declare only the omissions it knows about. Independent checks on the native design files or frame-level runs can expose effects the representation overlooks, although neither guarantees that the team has identified every omission.
+
 ### Expressible Changes and Their Dependencies
 
 The team fixes the constraints in Formulate, and within them the chosen encoding bounds what the method can modify in Explore. *Parametric changes* select values within a prescribed template, whereas *structural changes* alter components or their relationships. The boundary depends on the generator, because alternative pipeline depths or topologies can themselves be parameters if the generator already supports them.
@@ -861,7 +674,7 @@ The numerical encoding of a parameter also determines how a method compares cand
 
 ### Available Information and Missing Observations
 
-Once a representation defines which candidates can reach evaluation, the handoff must pair those candidate choices with the inputs already in hand and the measurements still to be collected. In our two prospective studies, the mapping study varies software while holding the accelerator target fixed, whereas the cache study introduced in @sec-architecture-20-ontology varies hardware while holding the compiled software fixed. Their handoffs need the same kinds of information, but their dependencies and acquisition costs differ (@tbl-represented-problem).
+Once a representation defines which candidates can reach evaluation, the handoff must pair those candidate choices with the inputs already in hand and the measurements still to be collected. The cache comparison and the mapping study show the difference. The mapping study varies software while holding the accelerator target fixed, whereas the cache study introduced in @sec-architecture-20-ontology varies hardware while holding the compiled software fixed. Their handoffs need the same kinds of information, but their dependencies and acquisition costs differ (@tbl-represented-problem).
 
 | **Handoff field** | **Prospective mapping study** | **Prospective cache study** |
 | --- | --- | --- |
@@ -870,12 +683,13 @@ Once a representation defines which candidates can reach evaluation, the handoff
 | **Observations to acquire** | Correctness results, execution latency, memory transfers, and stalls for candidate schedules, followed by frame-level runs that check whether an apparent kernel speedup survives integration. | Matched frame-time observations and SRAM power, area, and access-time estimates. |
 | **Dependencies to refresh** | Generated binaries and traces when the schedule changes. | Cache instances and dependent constraints when capacity or bank organization changes. |
 | **Collection cost to expose** | Backend preparation, compilation, correctness checks, and execution across shapes and schedules. | The bounded cycle-level and SRAM evaluations specified by the study, including reruns and diagnosis. |
+| **Permitted use and access limits** | The team must identify the governing agreements, permitted uses, execution environments, and recipients for the compiler, accelerator model, and workload data. This chapter does not specify those terms. | The team must identify the governing agreements, permitted uses, execution environments, and recipients for the simulator, memory models, and workload data. This chapter does not specify those terms. |
 | **Missing information to retain** | The timing dataset and working backend are not yet available; kernel observations alone will not establish full-frame behavior. | No target-process memory model is available, and no cycle-level run has been made; layout congestion, thermal behavior, and IR drop remain outside the screening observations. |
 : **Each study has information it can use now and observations it still has to acquire.** Both studies are prospective. The mapping study varies the software on a fixed accelerator target, and the cache study varies the hardware under fixed software. {#tbl-represented-problem tbl-colwidths="[22,39,39]"}
 
-In the cache study, for example, the team holds the binary fixed but still needs a model that captures the timing feedback relevant to its question.
+In the cache study, for example, the team holds the binary fixed but still needs a model that captures the timing feedback relevant to its question. The second step of the plan gives up that convenience. A new memory organization comes with a new tiling, so the team must compile each candidate and capture its traces again.
 
-The team can link to existing specifications, experiment databases, and versioned artifacts without copying them into a new document. For each source, the handoff must tell the method what still applies, how it may use the material, and what information is missing. The design system can then tell when it can reuse an observation and when it must obtain a new one. It can also distinguish a proposed candidate from one whose behavior has been established.
+The team can link to existing specifications, experiment databases, and versioned artifacts without copying them into a new document. For each source, the handoff must tell the method what still applies, how it may use the material, and what information is missing. The design system can then flag observations whose recorded inputs have changed. It cannot detect an unrecorded dependency, and an engineer may need a test to determine whether a flagged change matters. When applicability remains uncertain, the team marks the observation unverified and checks it before using it in a comparison. The design system can also distinguish a proposed candidate from one whose behavior has been established.
 
 ## Open Questions
 
@@ -905,4 +719,4 @@ Once those observations are curated, reusable knowledge explains when a result s
 - **Plan for permitted use and reuse.** Access to source material does not establish permission to use it for every form of training, retrieval, or sharing. Preserve applicable restrictions through derived datasets and representations, and distinguish what others can reproduce from what requires restricted sources.
 :::
 
-Our two Lighthouse studies differ widely in the candidates they can explore, the data they need, and the cost of each evaluation. For each study, the team must first ask whether running the tools directly is already sufficient, or whether prediction, generation, optimization, or their combination can find a better design or reduce the total cost of reaching a comparable design (@sec-methods-generation-prediction-optimization).
+The cache comparison and the mapping study differ widely in the candidates they can explore, the data they need, and the cost of each evaluation. For each, the team must first ask whether running the tools directly is already sufficient, or whether prediction, generation, optimization, or their combination can find a better design or reduce the total cost of reaching a comparable design (@sec-methods-generation-prediction-optimization).
