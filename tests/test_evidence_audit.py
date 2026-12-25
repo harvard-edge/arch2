@@ -176,3 +176,148 @@ def test_baseline_cannot_grow_or_be_rewritten(repo):
     failures = gate.check(repo)[0]
     assert any("added to the baseline" in f for f in failures)
     assert any("baseline hashes rewritten" in f for f in failures)
+
+
+def failed_record(repo, *broken, **changes):
+    """A record whose result passes; `broken` gives the kinds of the attempts that broke."""
+    record = good_record(digest(repo)) | {"verdict": "FAIL", "result_verdict": "PASS"}
+    for attempt in record["attempts"]:
+        attempt["kind"] = "result"
+    record["attempts"] += [
+        {"attack": f"broke {k}", "outcome": "broken", "kind": k} for k in broken
+    ]
+    return record | changes
+
+
+def accept(repo, **changes):
+    entry = {
+        "approved_by": "author",
+        "approved_on": "2026-12-25",
+        "gaps": {"missing": "One check was not logged."},
+        "audit_sha256": gate.sha256(repo / "data/audits/fig-x.yml"),
+        "images": gate.image_hashes(repo, "fig-x"),
+    }
+    entry["approved_sha256"] = gate.gap_hash(entry)
+    entry |= changes
+    (repo / "data/audits/ACCEPTED_GAPS.yml").write_text(
+        yaml.safe_dump({"fig-x": entry})
+    )
+
+
+def failures(repo):
+    return gate.check(repo)[0]
+
+
+def test_accepted_record_gap_passes_and_is_counted(repo):
+    write(repo, failed_record(repo, "record"))
+    accept(repo)
+    assert gate.check(repo) == ([], {"audited": 1, "baseline": 0, "accepted_gaps": 1})
+
+
+@pytest.mark.parametrize("broken", [("result",), ("record", "result")])
+def test_broken_result_blocks_even_when_accepted(repo, broken):
+    write(repo, failed_record(repo, *broken))
+    accept(repo)
+    assert any("the result broke" in f for f in failures(repo))
+
+
+@pytest.mark.parametrize("verdict", ["FAIL", None])
+def test_failed_or_missing_result_verdict_blocks(repo, verdict):
+    write(repo, failed_record(repo, "record", result_verdict=verdict))
+    accept(repo)
+    assert any("verdict is FAIL" in f for f in failures(repo))
+
+
+def test_attempt_without_a_kind_blocks(repo):
+    record = failed_record(repo, "record")
+    del record["attempts"][-1]["kind"]
+    write(repo, record)
+    accept(repo)
+    assert any("does not say whether" in f for f in failures(repo))
+
+
+def test_result_needs_enough_attempts(repo):
+    record = failed_record(repo, "record")
+    record["attempts"][0]["kind"] = "record"
+    write(repo, record)
+    accept(repo)
+    assert any("tested the result" in f for f in failures(repo))
+
+
+def test_fail_without_a_broken_attempt_blocks(repo):
+    write(repo, failed_record(repo))
+    accept(repo)
+    assert any("no attempt is marked broken" in f for f in failures(repo))
+
+
+@pytest.mark.parametrize("field", ["approved_by", "approved_on"])
+def test_unapproved_gap_blocks(repo, field):
+    write(repo, failed_record(repo, "record"))
+    accept(repo, **{field: None})
+    assert any("has not accepted" in f for f in failures(repo))
+
+
+def test_auditor_cannot_accept_the_gap(repo):
+    write(repo, failed_record(repo, "record"))
+    accept(repo, approved_by="session-b")
+    assert any("auditor cannot accept" in f for f in failures(repo))
+
+
+def test_text_edited_after_approval_blocks(repo):
+    write(repo, failed_record(repo, "record"))
+    accept(repo, gaps={"missing": "Every check was skipped."})
+    assert any("changed after approval" in f for f in failures(repo))
+
+
+def test_new_audit_needs_a_new_approval(repo):
+    write(repo, failed_record(repo, "record"))
+    accept(repo)
+    write(repo, failed_record(repo, "record", limits="two machines"))
+    assert any("different audit record" in f for f in failures(repo))
+
+
+def test_accepted_gap_does_not_excuse_a_stale_audit(repo):
+    write(repo, failed_record(repo, "record"))
+    accept(repo)
+    (repo / "data/x.csv").write_text("a\n2\n")
+    assert any("stale audit" in f for f in failures(repo))
+
+
+def test_accepted_gap_does_not_let_a_broken_attempt_pass(repo):
+    write(repo, failed_record(repo, "record") | {"verdict": "PASS"})
+    accept(repo)
+    assert any("broken attempt" in f for f in failures(repo))
+
+
+def test_failed_result_cannot_sit_under_pass(repo):
+    write(repo, good_record(digest(repo)) | {"result_verdict": "FAIL"})
+    assert any("failed result" in f for f in failures(repo))
+
+
+@pytest.mark.parametrize("gaps", [None, {}, {"missing": " "}, []])
+def test_empty_gap_text_blocks(repo, gaps):
+    write(repo, failed_record(repo, "record"))
+    entry = {
+        "gaps": gaps,
+        "audit_sha256": gate.sha256(repo / "data/audits/fig-x.yml"),
+        "images": gate.image_hashes(repo, "fig-x"),
+    }
+    accept(repo, gaps=gaps, approved_sha256=gate.gap_hash(entry))
+    assert any("empty or incomplete" in f for f in failures(repo))
+
+
+def test_missing_declared_input_blocks(repo):
+    (repo / "data/x.csv").unlink()
+    write(repo, good_record("MISSING"))
+    assert any("do not exist" in f for f in failures(repo))
+
+
+def test_image_changed_after_approval_blocks(repo):
+    (repo / "book/contents/images").mkdir()
+    image = repo / "book/contents/images/x.svg"
+    image.write_text("<svg>1</svg>")
+    write(repo, failed_record(repo, "record"))
+    accept(repo)
+    assert failures(repo) == []
+    image.write_text("<svg>2</svg>")
+    assert any("image changed" in f for f in failures(repo))
