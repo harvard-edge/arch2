@@ -10,14 +10,14 @@ Image-backed figures currently used by the chapter:
   project state.
 - `fig-execution-history`: accepted and rejected work linked to the state and
   conditions that produced it.
-- `fig-ch04-ast-complexity-cliff`: measured module syntax size and source-reference
-  depth in vertically stacked panels sized for the book text column, generated
-  from `data/studies/02-ast-complexity-cliff/`.
-- `fig-hardware-representation-dilation` (label `fig-ch04-spatial-semantic-dilation`):
-  measured declaration-to-use distance in token order and, for the subset
-  with recoverable paths, in the syntax tree,
-  drawn by `data/studies/09-representation-dilation/plot_representation_dilation.py`
-  from `../data/fig-hardware-representation-dilation.csv`.
+- `fig-tree-path-comparison` (label `fig-ch04-spatial-semantic-dilation`):
+  declaration-to-use distance in token order and in the syntax tree, and the
+  path to uses of other signals, drawn by
+  `data/studies/32-tree-path-new-files/plot.py` from that study's committed data.
+
+Moved to `10-evaluation` on 2026-12-24 with the benchmark comparison:
+
+- `../../10-evaluation/images/fig-ch04-ast-complexity-cliff`
 
 Moved to Chapter 5 with their owning method material:
 
@@ -48,3 +48,8 @@ the pinned source files with a real parser, so the figure was not verifiable. Re
 the same day from a new, reproducible pyslang measurement of the same 344 files
 (`data/studies/09-representation-dilation/`); no value from the deleted dataset was
 reused.
+
+Removed 2026-12-24: the second `fig-hardware-representation-dilation`, drawn from
+`data/studies/09-representation-dilation/`. Its cutoffs were set after an estimate was
+known and its early runs were not logged. Study 32 repeats the comparison on other files
+with a plan committed first.

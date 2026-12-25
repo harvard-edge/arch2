@@ -5,9 +5,13 @@
 (b) Mean path length for the recoverable subset of those pairs in pyslang's
     syntax tree, on the same axes, with the one-edge def-use graph distance
     marked. Panel annotations state their distinct file and pair counts.
+(c) For each file with a different-signal baseline, the mean tree path from a
+    declaration to its own uses against the mean tree path to uses of a
+    different signal, with the line of equal distance.
 
-Every plotted value is read from the CSV that measure_representation_dilation.py
-writes. The fit and its band are recomputed here with the same seed.
+Plotted values in (a) and (b) are read from the CSV that
+measure_representation_dilation.py writes, and those in (c) from the per-file CSV
+that measure_tree_baseline.py writes. The fit and its band are recomputed here with the same seed.
 """
 
 from __future__ import annotations
@@ -35,6 +39,7 @@ from book._python.plots import (
 
 CHAPTER = REPO_ROOT / "book/contents/chapters/04-representations"
 INPUT_CSV = CHAPTER / "data" / "fig-hardware-representation-dilation.csv"
+BASELINE_CSV = STUDY_DIR / "tree_baseline_by_file.csv"
 DEFAULT_OUTPUT_BASE = CHAPTER / "images" / "fig-hardware-representation-dilation"
 
 BOOTSTRAP_REPS = 10_000
@@ -63,6 +68,12 @@ def read_rows() -> list[dict]:
     return [r for r in rows if r["status"] == "measured"]
 
 
+def read_baseline() -> list[dict]:
+    with BASELINE_CSV.open(encoding="utf-8") as fh:
+        rows = list(csv.DictReader(fh))
+    return [r for r in rows if r["status"] == "compared"]
+
+
 def fit_with_band(x: np.ndarray, y: np.ndarray, grid: np.ndarray):
     slope, intercept = np.polyfit(x, y, 1)
     rng = np.random.default_rng(BOOTSTRAP_SEED)
@@ -78,12 +89,12 @@ def fit_with_band(x: np.ndarray, y: np.ndarray, grid: np.ndarray):
     return slope, intercept, lo, hi, s_lo, s_hi
 
 
-def scatter(ax, rows: list[dict], y_key: str) -> None:
+def scatter(ax, rows: list[dict], y_key: str, x_key: str = "tokens") -> None:
     for corpus, (marker, group) in STYLE.items():
         pts = [r for r in rows if r["corpus"] == corpus and r[y_key] != ""]
         hollow = group == "benchmark"
         ax.scatter(
-            [float(r["tokens"]) for r in pts],
+            [float(r[x_key]) for r in pts],
             [float(r[y_key]) for r in pts],
             marker=marker,
             s=30 if marker == "*" else 11,
@@ -140,7 +151,10 @@ def main() -> None:
 
     apply_style()
     rows = read_rows()
-    fig, axes = plt.subplots(1, 2, figsize=(4.8, 2.55), sharex=True, sharey=True)
+    baseline = read_baseline()
+    fig, grid_axes = plt.subplots(2, 2, figsize=(4.8, 4.5))
+    axes = grid_axes[0]
+    ax_pair, ax_key = grid_axes[1]
     ylim = (0.5, 4e5)
     xlim = (8, 4e5)
 
@@ -175,7 +189,39 @@ def main() -> None:
         ax.set_xlabel("File length (tokens)")
         ax.grid(True, which="major", color=COLORS["grid"], linewidth=0.5, zorder=0)
         clean_spines(ax)
-    axes[1].tick_params(labelleft=True)
+
+    ax = ax_pair
+    scatter(ax, baseline, "related_tree", "unrelated_tree")
+    values = [float(r[k]) for r in baseline for k in ("related_tree", "unrelated_tree")]
+    lim = (np.floor(min(values)) - 1, np.ceil(max(values)) + 1)
+    ax.plot(lim, lim, color=COLORS["ink"], lw=0.9, ls=(0, (4, 2)), zorder=2)
+    ax.annotate(
+        f"{len(baseline):,} files\ndashed line: equal distance",
+        xy=(0.96, 0.05),
+        xycoords="axes fraction",
+        ha="right",
+        va="bottom",
+        fontsize=5.6,
+        color=COLORS["ink"],
+        bbox=dict(
+            boxstyle="round,pad=0.25",
+            facecolor="white",
+            edgecolor=COLORS["grid"],
+            alpha=0.92,
+            lw=0.6,
+        ),
+        zorder=5,
+    )
+    ax.set_xlim(*lim)
+    ax.set_ylim(*lim)
+    ax.set_xticks([5, 10, 15, 20])
+    ax.set_yticks([5, 10, 15, 20])
+    ax.set_title("(c) Same or different signal", loc="left", pad=4)
+    ax.set_xlabel("Path to a different signal's use (tree edges)")
+    ax.set_ylabel("Path to the signal's own use (tree edges)")
+    ax.grid(True, which="major", color=COLORS["grid"], linewidth=0.5, zorder=0)
+    clean_spines(ax)
+    ax_key.axis("off")
 
     handles = []
     for corpus, (marker, group) in STYLE.items():
@@ -193,18 +239,18 @@ def main() -> None:
                 label=corpus,
             )
         )
-    fig.legend(
+    ax_key.legend(
         handles=handles,
-        loc="lower center",
-        ncol=3,
+        loc="center left",
+        ncol=1,
         frameon=False,
-        bbox_to_anchor=(0.5, 0.0),
-        columnspacing=1.2,
         handletextpad=0.3,
-        title="Hollow: benchmark reference RTL.  Filled: production-oriented RTL.",
+        labelspacing=0.7,
+        alignment="left",
+        title="Hollow: benchmark reference RTL\nFilled: production-oriented RTL",
         title_fontsize=5.6,
     )
-    fig.tight_layout(rect=(0, 0.15, 1, 1), w_pad=1.6)
+    fig.tight_layout(w_pad=1.6, h_pad=1.8)
     paths = save_figure_bundle(fig, args.output_base)
     svg = args.output_base.with_suffix(".svg")
     svg.write_text(

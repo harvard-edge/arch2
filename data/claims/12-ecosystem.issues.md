@@ -31,3 +31,19 @@ Open limits on chapter claims, refreshed 2026-11-02 after the final audit fixes.
 
 - `book/contents/chapters/12-ecosystem/data/tinytapeout-receipts/`, this ledger, and the figure's audit record are untracked in git and must be tracked before the clean rebuild.
 - `design_repeats.py` is not a declared audit input, as the audit notes.
+
+## Retired in the 2026-12-23 trim of repeated material
+
+The IDs are not reused.
+
+- **CLM-12-015, retired.** The tile price was stated twice in the chapter. The first statement stays.
+- **CLM-12-045, retired.** The win rates repeated Chapter 10's account of ArchEval, which keeps them.
+
+## Passages moved between chapters, 2026-12-24
+
+- **CLM-12-059, retired.** Its sentence moved to `05-methods`, where the claim is now CLM-05-063. IDs are not reused.
+
+## Footnote details moved out of the chapter, 2026-12-24
+
+- **CLM-12-026, retired.** The count by source repository left the footnote. Its value and script remain in `book/contents/chapters/12-ecosystem/data/tinytapeout-receipts/design-identity-sensitivity.json` and `design_identity_sensitivity.py`. IDs are not reused.
+- **CLM-12-027, retired.** The count of Wokwi project-number names left the footnote. It remains in the same results file. IDs are not reused.

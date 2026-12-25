@@ -4155,6 +4155,36 @@ def normalize_html_hub_links(html_root: Path = BUILD_DIR) -> int:
     return changed
 
 
+HOME_PAGE_CHAPTER_REF_RE = re.compile(
+    r'(class="[^"]*quarto-xref[^"]*"[^>]*><span>)(\d+|[A-Z])(?:&nbsp;|\xa0)[^<]*(</span>)'
+)
+
+
+def normalize_html_chapter_refs(html_root: Path = BUILD_DIR) -> int:
+    """Name chapters on the home page the way every other page does.
+
+    On the unnumbered home page Quarto fills a chapter reference with the
+    chapter's number and title, so "In @sec-x" reads "In 6 Execution Harnesses".
+    The rest of the site and the PDF print "Chapter 6", so the build does the
+    same here.
+    """
+    changed = 0
+    for page_path in sorted(html_root.rglob("*.html")):
+        text = page_path.read_text(encoding="utf-8")
+        normalized, count = HOME_PAGE_CHAPTER_REF_RE.subn(
+            lambda match: (
+                f"{match.group(1)}"
+                f"{'Chapter' if match.group(2).isdigit() else 'Appendix'}"
+                f"&nbsp;{match.group(2)}{match.group(3)}"
+            ),
+            text,
+        )
+        if count:
+            page_path.write_text(normalized, encoding="utf-8")
+            changed += count
+    return changed
+
+
 def _epub_visible_text(payload: bytes) -> str:
     """Extract XHTML text while excluding literal examples and executable content."""
     try:
@@ -6621,6 +6651,15 @@ CMOS_ABBREVIATIONS: dict[str, tuple[str, bool, str, str, str, str, bool]] = {
         r"Level\-2",
         True,
     ),
+    "LPDDR5": (
+        "low-power double data rate 5",
+        False,
+        "an",
+        "hardware",
+        "A JEDEC standard for low-power DRAM, used as main memory in phones and other mobile devices.",
+        r"low\-power\ double\ data\ rate\ 5",
+        False,
+    ),
     "MSHR": (
         "miss status holding register",
         False,
@@ -6764,6 +6803,15 @@ CMOS_ABBREVIATIONS: dict[str, tuple[str, bool, str, str, str, str, bool]] = {
         "A hardware memory consistency model guaranteeing that store operations from a given thread appear in program order to all processors.",
         r"Total Store Order",
         True,
+    ),
+    "VLIW": (
+        "very long instruction word",
+        False,
+        "a",
+        "hardware",
+        "A processor organization in which the compiler packs several independent operations into one wide instruction that the hardware issues together.",
+        r"very long instruction[- ]word",
+        False,
     ),
     "WSC": (
         "warehouse-scale computing",
@@ -9167,6 +9215,11 @@ def _render_one(
         if normalized_link_count:
             console.print(
                 f"[green]normalized[/green] {normalized_link_count} HTML hub links"
+            )
+        chapter_ref_count = normalize_html_chapter_refs(BUILD_DIR)
+        if chapter_ref_count:
+            console.print(
+                f"[green]named[/green] {chapter_ref_count} chapter references on the home page"
             )
         orcid_icon_count = normalize_html_orcid_icons(BUILD_DIR)
         if orcid_icon_count:

@@ -107,8 +107,8 @@ def parse(data):
             continue
         try:
             event = json.loads(match.group(1))
-        except json.JSONDecodeError:
-            continue
+        except json.JSONDecodeError as exc:
+            raise RuntimeError(f"unreadable log event: {line[:200]}") from exc
         key = event.get("key")
         if key == "run_start" and start is None:
             start = event["time_ms"]

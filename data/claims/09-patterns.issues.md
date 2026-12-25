@@ -34,3 +34,26 @@ Updated by the round 4 ledger repair, 2026-11-02. The repair is producer work. N
 ## Later repair, 2026-11-02
 
 - **fig-ch09-mlperf-latency-contract.** The audit record is FAIL, and the PASS statement above no longer holds for this figure. CLM-09-077 and CLM-09-078 were removed with their sentences; CLM-09-005 was restated.
+
+## Retired in the 2026-12-23 trim of repeated material
+
+The IDs are not reused.
+
+- **CLM-09-071, retired.** The incremental-timing sentence moved to the matching open question in Chapter 6 and is now CLM-06-050.
+- **CLM-09-004, retired.** The throughput range repeated Chapter 2, which keeps the study.
+
+## Passages moved between chapters, 2026-12-24
+
+- **CLM-09-030, retired.** Its sentence moved to `11-ownership`, where the claim is now CLM-11-062. IDs are not reused.
+- **CLM-09-031, retired.** Its sentence moved to `11-ownership`, where the claim is now CLM-11-063. IDs are not reused.
+- **CLM-09-045, retired.** Its sentence moved to `07-feedback`, where the claim is now CLM-07-064. IDs are not reused.
+- **CLM-09-055, retired.** Its sentence moved to `07-feedback`, where the claim is now CLM-07-065. IDs are not reused.
+- **CLM-09-056, retired.** Its sentence moved to `07-feedback`, where the claim is now CLM-07-066. IDs are not reused.
+- **CLM-09-057, retired.** Its sentence moved to `07-feedback`, where the claim is now CLM-07-067. IDs are not reused.
+- **CLM-09-060, retired.** Its sentence moved to `07-feedback`, where the claim is now CLM-07-068. IDs are not reused.
+- **CLM-09-066, retired.** Its sentence moved to `07-feedback`, where the claim is now CLM-07-069. IDs are not reused.
+- **CLM-09-058, retired.** Its sentence moved to `07-feedback`, where the claim is now CLM-07-071. IDs are not reused.
+
+## Run-variation claims moved, 2026-12-24
+
+The passage they quote moved to Chapter 7. CLM-09-046 is now CLM-07-072; CLM-09-050 is now CLM-07-073; CLM-09-054 is now CLM-07-074; CLM-09-059 is now CLM-07-075; CLM-09-064 is now CLM-07-076; CLM-09-065 is now CLM-07-077; CLM-09-075 is now CLM-07-078. IDs are not reused.

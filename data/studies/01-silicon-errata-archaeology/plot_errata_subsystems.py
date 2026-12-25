@@ -55,10 +55,12 @@ def main() -> int:
         key=lambda n: -m["shares"][n]["rule_share"],
     )
     order = reported + [unresolved]
+    # Spell out system management mode, which the class file abbreviates.
+    short = {n: v.replace("SMM", "system management") for n, v in short.items()}
 
     apply_style()
     fig, ax = plt.subplots(figsize=(4.8, 2.55))
-    fig.subplots_adjust(left=0.30, right=0.97, top=0.86, bottom=0.17)
+    fig.subplots_adjust(left=0.33, right=0.97, top=0.86, bottom=0.17)
 
     for i, n in enumerate(order):
         s = m["shares"][n]
@@ -104,7 +106,7 @@ def main() -> int:
             )
         ax.plot(adj, i, marker="o", markersize=3.4, color=COLORS["ink"], zorder=5)
         ax.text(
-            max(hi, rule) + 0.8,
+            0.35,
             i,
             f"{rule:.1f}%",
             va="center",
@@ -112,6 +114,9 @@ def main() -> int:
             fontsize=5.6,
             color=COLORS["ink"],
             zorder=5,
+            # The number belongs to the bar, so it sits at the bar's base, away
+            # from the whisker that reports the adjusted share.
+            bbox=dict(boxstyle="square,pad=0.12", facecolor="white" if n == unresolved else "none", edgecolor="none"),
         )
 
     ax.set_yticks(range(len(order)))

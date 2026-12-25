@@ -55,7 +55,6 @@ def load_rows():
 
 def main():
     rows = load_rows()
-    first = rows[0]
     fig, ax = plt.subplots(figsize=(5.0, 1.0 + 0.38 * len(rows)))
     for y, row in enumerate(rows):
         speedup = row["speedup"]
@@ -94,11 +93,6 @@ def main():
     ax.set_ylim(len(rows) - 0.4, -0.65)
     ax.set_xlim(0.90, 1.32)
     ax.set_xticks([0.9, 1.0, 1.1, 1.2, 1.3])
-    ax.set_title(
-        f"{first['accelerator'].replace('NVIDIA ', '')} · {first['accelerators']} GPUs",
-        loc="left",
-        pad=9,
-    )
     ax.set_xlabel("Time-to-train speedup, v2.1 / v3.0 (×), with 95% interval")
     ax.axvline(1.0, color=COLORS["muted"], linewidth=0.8, zorder=4)
     ax.grid(axis="x", color=COLORS["grid"], linewidth=0.55, zorder=0)

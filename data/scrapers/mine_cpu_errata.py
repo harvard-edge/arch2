@@ -203,15 +203,22 @@ def split_fields(lines: list[str], labels: list[str]) -> dict[str, str]:
     return {k: norm(" ".join(v)) for k, v in fields.items()}
 
 
-LABEL = re.compile(r"^(Problem|Implication|Workaround|Status)\s*:?\s*(.*)$", re.S)
+# A field heading stands alone or is followed by a colon. A body line that merely
+# begins with one of these words ("Status registers ...") is text, not a heading.
+LABEL = re.compile(r"^(Problem|Implication|Workaround|Status)\s*(?::\s*(.*)|)$", re.S)
 REMOVED = re.compile(
     r"(\bRemoved\b|has been removed|ID updated to|Moved to|Replaced by|Duplicate of)",
     re.I,
 )
 
 
+# Intel prints its running head above and its footer below these lines (points
+# from the top of a 792-point page); no erratum text sits outside them.
+BODY_TOP, BODY_BOTTOM = 80, 718
+
+
 def spans_of(pdf: Path) -> list[dict]:
-    """Every text span in reading order, with bold flag, via PyMuPDF."""
+    """Every body text span in reading order, with bold flag, via PyMuPDF."""
     import fitz  # PyMuPDF
 
     out = []
@@ -219,6 +226,8 @@ def spans_of(pdf: Path) -> list[dict]:
         for pno, page in enumerate(doc):
             for b in page.get_text("dict")["blocks"]:
                 for line in b.get("lines", []):
+                    if not BODY_TOP <= line["bbox"][1] < BODY_BOTTOM:
+                        continue
                     for s in line["spans"]:
                         t = s["text"].strip()
                         if not t:
@@ -291,15 +300,27 @@ def detail_intel(pdf: Path, prefix: str) -> tuple[dict[str, dict], set[str]]:
         end = heads[n + 1][0] if n + 1 < len(heads) else len(spans)
         fields: dict[str, list[str]] = {k: [] for k in INTEL_LABELS}
         cur = None
+        repeated_title = False
         for s in spans[j:end]:
             t = s["t"]
+            # An entry that continues on the next page reprints its id and title.
+            if s["bold"] and idre.match(t):
+                repeated_title = True
+                continue
+            # A hyphen in another font can interrupt the reprinted title (ARL070).
+            if repeated_title and (s["bold"] or len(t) <= 2) and not LABEL.match(t):
+                continue
+            repeated_title = False
             m = LABEL.match(t)
             if m:
+                if m.group(1) == "Problem" and cur == "Status":
+                    break  # a later section of the document has begun
                 cur = m.group(1)
                 if m.group(2):
                     fields[cur].append(m.group(2))
                 continue
-            if cur and not BOILERPLATE.search(t) and not idre.match(t):
+            # Page numbers lie outside the page body, so a lone number here is text (SKX90).
+            if cur and (t.isdigit() or not BOILERPLATE.search(t)) and not idre.match(t):
                 fields[cur].append(t)
         if eid in out:
             raise CompletenessError(f"{eid}: detailed section appears twice")
@@ -490,7 +511,14 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--offline", action="store_true")
     ap.add_argument("--verify-hashes", action="store_true")
+    ap.add_argument("--study", type=Path, help="study folder to read families.csv from and write to")
     a = ap.parse_args()
+    if a.study:
+        global STUDY, CACHE, FAMILIES, SOURCES, ERRATA, TEXT
+        STUDY = a.study.resolve()
+        CACHE = STUDY / ".cache"
+        FAMILIES, SOURCES, ERRATA = (STUDY / n for n in ("families.csv", "sources.csv", "errata.csv"))
+        TEXT = CACHE / "errata_text.jsonl"
 
     for tool in ("pdftotext", "pdfinfo"):
         if not shutil.which(tool):

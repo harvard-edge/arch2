@@ -18,3 +18,10 @@
 - Systolic study: chapter 7 never says the workload is a synthetic XR-like stand-in beyond "synthetic three-layer workload". Confirm that is enough for a reader who starts here.
 - Systolic recommendation: the retained record lists the accountable decision as awaiting confirmation, and the chapter says so.
 - CLM-07-056: the fig-proxy-mismatch audit reports a scratch run at 4 words per cycle in which only 16x64 stalls. The chapter prints the declared setting only, because that run has no retained receipt in the study.
+
+## Retired in the 2026-12-23 trim of repeated material
+
+The IDs are not reused.
+
+- **CLM-07-001, retired.** The survey paragraph repeated Chapter 2, which keeps the result.
+- **CLM-07-002, retired.** The survey paragraph repeated Chapter 2, which keeps the first-silicon result and now carries the full list of respin causes (CLM-02-075).

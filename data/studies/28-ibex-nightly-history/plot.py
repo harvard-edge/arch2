@@ -55,7 +55,7 @@ def main():
     fig, (ax1, ax2) = plt.subplots(
         2, 1, figsize=(6.2, 3.7), sharex=True, gridspec_kw={"height_ratios": [1, 2.1]}
     )
-    fig.subplots_adjust(left=0.085, right=0.985, top=0.96, bottom=0.09, hspace=0.13)
+    fig.subplots_adjust(left=0.085, right=0.915, top=0.96, bottom=0.09, hspace=0.13)
     xs = [d(r["date"]) for r in nightly]
     ys = [float(r["pass_pct"]) for r in nightly]
     # Break the line across gaps longer than a week so missing reports are not interpolated.
@@ -105,6 +105,36 @@ def main():
         frameon=False,
         fontsize=FONT_SIZES["note"],
         handlelength=1.1,
+    )
+    # The two largest steps and the group that moved most at both (derived/step_attribution.csv).
+    steps = list(
+        csv.DictReader((HERE / "derived/step_attribution.csv").open(encoding="utf-8"))
+    )
+    for number, step in enumerate(steps, 1):
+        x = mdates.date2num(d(step["shift_report_date"])) - 0.5
+        for ax in (ax1, ax2):
+            ax.axvline(x, color=COLORS["ink"], lw=0.8, ls=(0, (3, 2)), zorder=4)
+        ax1.text(
+            x + 8,
+            86,
+            f"Step {number}, {d(step['shift_report_date']):%B %Y}",
+            fontsize=FONT_SIZES["note"],
+            color=COLORS["ink"],
+            va="bottom",
+        )
+    groups = {step["top_group"] for step in steps}
+    assert len(groups) == 1
+    ax2.annotate(
+        "PMP group",
+        xy=(1.0, index[groups.pop()] + 0.5),
+        xycoords=("axes fraction", "data"),
+        xytext=(5, 0),
+        textcoords="offset points",
+        fontsize=FONT_SIZES["note"],
+        color=COLORS["ink"],
+        va="center",
+        annotation_clip=False,
+        arrowprops=dict(arrowstyle="-", color=COLORS["ink"], lw=0.6, shrinkA=0, shrinkB=0),
     )
     for ax, tag in ((ax1, "(a)"), (ax2, "(b)")):
         ax.text(

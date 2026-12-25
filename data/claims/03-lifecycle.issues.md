@@ -30,3 +30,14 @@ Sentences and sources the ledger could not fully support. Rewritten against the 
 - `HoMaiHorowitz2001FutureOfWires`: abstract only (`unopened`, CLM-03-024). Full text is paywalled.
 - `Vaughan1996Challenger`: not opened (`unopened`, CLM-03-026). The paraphrase and any page number remain unchecked.
 - `KwonEtAl2023XRBench` and `OuyangEtAl2025KernelBench`: abstracts only, which is enough for what the chapter says of them.
+
+## Retired in the 2026-12-23 trim of repeated material
+
+The IDs are not reused.
+
+- **CLM-03-025, retired.** The credit-assignment footnote was deleted; the chapter never used the term again.
+- **CLM-03-024, retired.** The wire-scaling history moved to Chapter 2 and is now CLM-02-151.
+
+## Passages moved between chapters, 2026-12-24
+
+- **CLM-03-026, retired.** Its sentence moved to `11-ownership`, where the claim is now CLM-11-061. IDs are not reused.

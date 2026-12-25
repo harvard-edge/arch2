@@ -195,6 +195,13 @@ def main():
         "latency_contract_ms": {k: rows[0][k] for k in rows[0] if k.endswith("_ms")},
     }
     (HERE / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+    # Plot what was saved, not what is in memory.
+    plotted = ("interactive_fraction", "standard_ttft_ms", "standard_tpot_ms", "interactive_ttft_ms", "interactive_tpot_ms")
+    with (HERE / "paired_throughput.csv").open() as handle:
+        saved = [
+            {k: float(v) if k in plotted else v for k, v in row.items()}
+            for row in csv.DictReader(handle)
+        ]
     apply_style()
     fig, axes = plt.subplots(
         1,
@@ -204,7 +211,7 @@ def main():
     )
     ax = axes[0]
     for i, field in enumerate(("ttft", "tpot")):
-        values = [rows[0][f"{c}_{field}_ms"] for c in ("standard", "interactive")]
+        values = [saved[0][f"{c}_{field}_ms"] for c in ("standard", "interactive")]
         ax.barh(
             i - 0.15,
             values[0],
@@ -236,7 +243,7 @@ def main():
     labels = []
     for i, family in enumerate(FAMILIES):
         values = sorted(
-            r["interactive_fraction"] for r in rows if r["family"] == family
+            r["interactive_fraction"] for r in saved if r["family"] == family
         )
         offsets = np.linspace(-0.22, 0.22, len(values)) if len(values) > 1 else [0]
         ax.scatter(
@@ -282,7 +289,7 @@ def main():
     save_figure_bundle(
         fig,
         ROOT
-        / "book/contents/chapters/02-pressures/images/fig-ch09-mlperf-latency-contract",
+        / "book/contents/chapters/10-evaluation/images/fig-ch09-mlperf-latency-contract",
     )
     plt.close(fig)
     record_build(

@@ -47,3 +47,16 @@ This list records the ledger pass as it stood. The state below replaces it.
 - Item 8 (CLM-05-001): closed. The prose says four plotted models.
 - Unopened list: Timeloop, Schlansker and Rau, Smith and Winkler, and Amdahl were opened. Kleinrock (CLM-05-038) remains unopened; its derivation was followed by reading.
 - Items 5, 7, 9, 10, and 11 stay as recorded. Item 10 waits on a bib change.
+
+## Retired in the 2026-12-23 trim of repeated material
+
+The IDs are not reused.
+
+- **CLM-05-029, retired.** The AutoTVM schedule-space size was a repeat of Chapter 2, which keeps it.
+- **CLM-05-030, retired.** The Timeloop search-strategy sentence was a repeat of Chapter 2's account of mapping growth.
+
+## Passages moved between chapters, 2026-12-24
+
+- **CLM-05-037, retired.** Its sentence moved to `07-feedback`, where the claim is now CLM-07-062. IDs are not reused.
+- **CLM-05-044, retired.** Its sentence moved to `07-feedback`, where the claim is now CLM-07-063. IDs are not reused.
+- **CLM-05-043, retired.** Its sentence moved to `07-feedback`, where the claim is now CLM-07-070. IDs are not reused.

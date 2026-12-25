@@ -39,55 +39,57 @@ def main():
     flaws = pd.read_csv(DATA / "chapter10-agentic-benchmark-flaws.csv", comment="#")
     cont = pd.read_csv(DATA / "chapter10-verilog-contamination.csv", comment="#")
 
-    fig, (ax1, ax2) = plt.subplots(
-        1, 2, figsize=(7.0, 2.9), gridspec_kw={"width_ratios": [1.0, 1.0]}
-    )
-    fig.subplots_adjust(wspace=0.55)
+    fig = plt.figure(figsize=(7.0, 3.1))
+    grid = fig.add_gridspec(1, 2, width_ratios=[1.0, 1.1], wspace=0.26)
+    left = grid[0].subgridspec(2, 1, hspace=0.95)
+    ax1, ax1b = fig.add_subplot(left[0]), fig.add_subplot(left[1])
+    ax2 = fig.add_subplot(grid[1])
 
-    # (a) Reported benchmark flaws, ordered as in the CSV (top to bottom).
-    labels = {
-        "trivial_agent_score": "no task solved",
-        "absolute_misestimate": "flawed check",
+    # (a) Two kinds of flaw on their own axes: a score is out of 100, an error is signed.
+    panels = [
+        (ax1, "trivial_agent_score", "red", "", (0, 116), [0, 25, 50, 75, 100]),
+        (ax1b, "absolute_misestimate", "amber", "////", (-46, 46), [-40, -20, 0, 20, 40]),
+    ]
+    xlabels = {
+        "trivial_agent_score": "Score reached with no task solved (%)",
+        "absolute_misestimate": "Score error from a flawed check (points)",
     }
-    y = list(range(len(flaws)))[::-1]
-    for yi, (_, r) in zip(y, flaws.iterrows()):
-        trivial = r["kind"] == "trivial_agent_score"
-        ax1.barh(
-            yi,
-            r["value_pct"],
-            height=0.55,
-            color=COLORS["red"] if trivial else COLORS["amber"],
-            hatch="" if trivial else "////",
-            edgecolor=COLORS["ink"],
-            linewidth=0.5,
-            zorder=3,
-        )
-        v = r["value_pct"]
-        txt = f"{v:+.0f} pp" if not trivial else f"{v:.0f}%"
-        xpos = v + 3 if v >= 0 else 3
-        ax1.text(
-            xpos,
-            yi,
-            f"{txt}  ({labels[r['kind']].replace(chr(10), ' ')})",
-            va="center",
-            ha="left",
-            fontsize=5.4,
-            color=COLORS["ink"],
-            zorder=5,
-        )
-    ax1.set_yticks(y)
-    ax1.set_yticklabels(flaws["benchmark"], fontsize=6.0)
-    ax1.axvline(0, color=COLORS["ink"], linewidth=0.7)
-    ax1.set_xlim(-40, 185)
-    ax1.set_ylim(-0.7, len(flaws) - 0.3)
-    ax1.set_xlabel(
-        "Reported effect of the flaw (percent or percentage points)", fontsize=6.4
-    )
-    ax1.set_title("Agentic benchmark flaws (ABC audit)", fontsize=7.2, pad=5)
-    ax1.grid(True, axis="x", color=COLORS["grid"], linewidth=0.5, zorder=0)
+    for ax, kind, color, hatch, xlim, ticks in panels:
+        sub = flaws[flaws["kind"] == kind]
+        y = list(range(len(sub)))[::-1]
+        for yi, v in zip(y, sub["value_pct"]):
+            ax.barh(
+                yi,
+                v,
+                height=0.55,
+                color=COLORS[color],
+                hatch=hatch,
+                edgecolor=COLORS["ink"],
+                linewidth=0.5,
+                zorder=3,
+            )
+            ax.text(
+                v + 2 if v >= 0 else v - 2,
+                yi,
+                f"{v:.0f}%" if kind == "trivial_agent_score" else f"{v:+.0f}".replace("-", "\u2212"),
+                va="center",
+                ha="left" if v >= 0 else "right",
+                fontsize=5.8,
+                color=COLORS["ink"],
+                zorder=5,
+            )
+        ax.set_yticks(y)
+        ax.set_yticklabels(sub["benchmark"], fontsize=6.0)
+        ax.axvline(0, color=COLORS["ink"], linewidth=0.7, zorder=4)
+        ax.set_xlim(*xlim)
+        ax.set_xticks(ticks)
+        ax.set_ylim(-0.6, len(sub) - 0.4)
+        ax.set_xlabel(xlabels[kind], fontsize=6.4)
+        ax.grid(True, axis="x", color=COLORS["grid"], linewidth=0.5, zorder=0)
+    ax1.set_title("Multistep agent benchmarks", fontsize=7.2, pad=5)
     ax1.text(
-        -0.30,
-        1.06,
+        -0.36,
+        1.12,
         "(a)",
         transform=ax1.transAxes,
         fontsize=7.2,
@@ -111,35 +113,31 @@ def main():
             zorder=4,
             **st,
         )
-    for model, dx, dy in [
-        ("GPT-4o", -4, 4),
-        ("GPT-3.5", -4, -9),
-        ("DeepSeek-Coder", 4, 3),
+    for model, bench, x, y in [
+        ("GPT-4o", "VerilogEval", 88, 62),
+        ("GPT-4o", "RTLLM", 88, 48),
+        ("GPT-3.5", "VerilogEval", 88, 38),
+        ("GPT-3.5", "RTLLM", 98, 24),
+        ("DeepSeek-Coder", "RTLLM", 53, 48),
+        ("DeepSeek-Coder", "VerilogEval", 33, 26),
     ]:
-        r = cont[(cont["model"] == model) & (cont["benchmark"] == "VerilogEval")].iloc[
-            0
-        ]
+        r = cont[(cont["model"] == model) & (cont["benchmark"] == bench)].iloc[0]
         ax2.annotate(
             model,
             xy=(r["cdd_pct"], r["pass1_pct"]),
-            xytext=(r["cdd_pct"] + dx, r["pass1_pct"] + dy),
-            fontsize=5.4,
-            ha="right" if dx < 0 else "left",
+            xytext=(x, y),
+            fontsize=5.6,
+            ha="right",
+            va="center",
             color=COLORS["ink"],
-            arrowprops=dict(arrowstyle="-", color=COLORS["muted"], lw=0.5),
-            bbox=dict(
-                boxstyle="round,pad=0.15",
-                facecolor="white",
-                edgecolor="none",
-                alpha=0.9,
-            ),
+            arrowprops=dict(arrowstyle="-", color=COLORS["muted"], lw=0.5, shrinkB=2),
             zorder=5,
         )
     ax2.set_xlim(-5, 110)
-    ax2.set_ylim(-4, 75)
-    ax2.set_xlabel("Problems flagged by CDD (%)", fontsize=6.4)
+    ax2.set_ylim(-4, 78)
+    ax2.set_xlabel("Problems flagged by the output-similarity test (%)", fontsize=6.4)
     ax2.set_ylabel("Reported pass@1 (%)", fontsize=6.4)
-    ax2.set_title("Verilog contamination flag vs. pass@1", fontsize=7.2, pad=5)
+    ax2.set_title("Verilog benchmarks", fontsize=7.2, pad=5)
     ax2.grid(True, color=COLORS["grid"], linewidth=0.5, zorder=0)
     ax2.legend(
         loc="upper left",
@@ -149,8 +147,8 @@ def main():
         edgecolor=COLORS["grid"],
     )
     ax2.text(
-        -0.14,
-        1.06,
+        -0.12,
+        1.045,
         "(b)",
         transform=ax2.transAxes,
         fontsize=7.2,

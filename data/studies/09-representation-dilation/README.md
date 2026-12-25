@@ -101,13 +101,17 @@ common ancestor cannot be recovered. One measured file,
 `bsg_fifo_1r1w_small.sv`, has eight token-distance pairs but no tree distance:
 all of its uses come through `.*` wildcard port connections, which have no
 name node. The remaining 17 files have partial tree coverage. Per-file counts
-are recorded in `def_use_pairs` and `tree_pairs`; the two panels therefore
-use different available pair sets.
+are recorded in `def_use_pairs` and `tree_pairs`; panels (a) and
+(b) therefore use different available pair sets. Panel (c) plots, for the 336 files
+that `tree_baseline_by_file.csv` marks `compared`, the mean tree path to a
+signal's own uses against the mean tree path to uses of a different signal.
 
 ## Coverage
 
 `name_refs` counts expression-name syntax nodes in the file whose text names a
-signal declared in the file; `name_refs_bound` counts those slang bound. Across
+signal declared in the file; `name_refs_bound` counts those at an offset where slang
+resolved a named value of any kind, so a few resolve to something other than the
+signal. Repeated macro expansions count separately. Across
 measured files, 97.2% are bound, leaving 1,170 of 42,341 unbound. Ibex holds 928
 of those, with 199 in `ibex_top.sv`. The cause is not established: an earlier
 version of this file attributed them to inactive generate branches, but study 23
@@ -280,15 +284,14 @@ Attempts before the first logged run, `20261102T123025Z`, have no logs. That
 includes the earlier runs named below, so how many attempts were made, and what
 they produced, cannot be established.
 
-Run records from dirty checkouts do not pin an exact code snapshot. The runs through
-`20261102T141023Z` have `dirty: true` and carry no code hashes. Later records carry
-`code_hashes` and `file_hashes_after`, which identify the scripts and outputs of that run. Each such record names the last commit
-(`452495e09c44`) but not the uncommitted code that ran, and it hashes only the
-outputs that changed, not the scripts or inputs. The file hashes that a run writes
-can be compared with a rerun, but the record cannot show which code produced them.
-These runs also used a scratch virtual environment, not one built from
-`requirements.txt`: it holds numpy 2.5.4 where the file pins 2.5.3, on Python
-3.14.4.
+Every logged run was made with uncommitted changes in the repository, and none records the
+hashes of its inputs. The four runs through `20261102T134827Z` do not hash their scripts either,
+so their records cannot show which code produced their outputs. The three later runs record
+`code_hashes`. Only the last two also record `file_hashes_after`, the hashes of the study's files
+after the run.
+
+The runs through `20261102T141023Z` used a scratch virtual environment, not one built from
+`requirements.txt`. It holds numpy 2.5.4 where the file pins 2.5.3, on Python 3.14.4.
 
 ## Determinism check
 

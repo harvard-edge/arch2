@@ -32,6 +32,10 @@ FLOOR_MAX_N = 256
 # The runs provenance.yml declares. Any other raw/run-*.csv, such as an audit rerun
 # left in the folder, stays out of the sample and is reported.
 DECLARED_RUNS = (1, 2, 3, 4, 5)
+# The design in provenance.yml. load() stops unless every run holds exactly this.
+SIZES = (16, 24, 32, 48, 64, 96, 128, 192, 256, 384, 512, 768, 1024, 1536, 2048, 3072)
+REPETITIONS = 31
+BATCH = 16
 
 
 def load():
@@ -44,7 +48,12 @@ def load():
     for path in sorted(set(RAW.glob("run-*.csv")) - set(declared)):
         print(f"ignored undeclared run file: {path.name}")
     for path in declared:
+        seen = set()
         for row in csv.DictReader(path.open()):
+            key = (int(row["run_id"]), row["arm"], int(row["n"]), int(row["rep"]))
+            if key in seen:
+                raise SystemExit(f"{path.name}: sample {key} appears twice")
+            seen.add(key)
             samples[(int(row["run_id"]), row["arm"], int(row["n"]))].append(
                 float(row["seconds"])
             )
@@ -52,6 +61,11 @@ def load():
         if hp.exists():
             h = json.loads(hp.read_text())
             hosts[h["run_id"]] = h
+            if h["batch"] != BATCH:
+                raise SystemExit(f"{hp.name}: batch is {h['batch']}, not {BATCH}")
+    expected = {(r, a, n) for r in DECLARED_RUNS for a in ARMS for n in SIZES}
+    if set(samples) != expected or {len(v) for v in samples.values()} != {REPETITIONS}:
+        raise SystemExit("the raw runs do not hold the declared grid and repetitions")
     return samples, hosts
 
 
@@ -297,7 +311,7 @@ def main():
             for r in runs
         },
         "sizes": sizes,
-        "batch": 16,
+        "batch": BATCH,
         "reps_per_arm_per_n": sorted(reps),
         "arms": ARMS,
         "crossovers": cross,

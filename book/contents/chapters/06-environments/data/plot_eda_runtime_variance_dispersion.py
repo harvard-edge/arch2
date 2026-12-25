@@ -149,11 +149,6 @@ def main():
         color=COLORS["muted"],
     )
     ax1.set_ylim(bottom - 1.5, top + 6.8)
-    ax1.set_title(
-        "Mapped area across 25 ABC pass sequences",
-        pad=5,
-        color=COLORS["ink"],
-    )
 
     ax1.tick_params(
         axis="both", labelsize=FONT_SIZES["tick"], length=2.5, width=0.6, pad=2
