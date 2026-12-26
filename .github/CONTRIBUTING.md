@@ -103,8 +103,7 @@ and files issues automatically.
 
 The site is three Quarto projects (`www/`, `tools/`, `book/`) assembled into one.
 Install Quarto 1.9.36 and EPUBCheck 5.3.0 separately, then make `quarto` and
-`epubcheck` available on `PATH`. On macOS, `brew install epubcheck` installs the
-EPUB validator. Then create and activate the Python environment:
+`epubcheck` available on `PATH`. Use the repository installer below to get the pinned EPUB validator. Create and activate the Python environment first.
 
 ```bash
 python3.11 -m venv .venv
@@ -112,6 +111,17 @@ python3.11 -m venv .venv
 .venv/bin/python -m pip install -e .
 source .venv/bin/activate
 ```
+
+For EPUB validation, install Java and use the checksum-verified installer in a fresh temporary directory.
+
+```bash
+export RUNNER_TEMP="$(mktemp -d)"
+bash .github/scripts/install_epubcheck.sh
+export PATH="$RUNNER_TEMP/arch2-epubcheck/bin:$PATH"
+arch2 doctor
+```
+
+See the [CLI guide](../cli/README.md) for command examples, exit codes, and machine-readable diagnostics.
 
 CI uses Python 3.11.15 and Quarto 1.9.36. The reviewed Linux dependency
 resolution is recorded in `.github/constraints/py311-linux.txt`; local environments may

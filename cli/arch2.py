@@ -7,22 +7,9 @@ import sys
 from pathlib import Path
 
 
-def _find_repo_root() -> Path:
-    here = Path(__file__).resolve()
-    for candidate in (
-        here.parents[1],
-        *here.parents,
-        Path.cwd().resolve(),
-        *Path.cwd().resolve().parents,
-    ):
-        if (candidate / "CITATION.cff").exists() and (candidate / "book").is_dir():
-            return candidate
-    return here.parents[1]
-
-
-ROOT = _find_repo_root()
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+# Direct execution and legacy "import arch2" put cli/ on sys.path.
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import cli.book as _book
 
