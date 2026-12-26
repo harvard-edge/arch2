@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import json
-import hashlib
 import logging
 import os
 import re
@@ -18,40 +17,38 @@ import xml.etree.ElementTree as ET
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from datetime import datetime
-from enum import Enum
 from pathlib import Path
-from typing import Any, Iterable, Iterator, List
-from urllib.parse import unquote, urlsplit
+from typing import Any, Iterable, Iterator
 
 import typer
 from rich import box
-from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
 
+from cli.diagnostics import (
+    Arch2Group,
+    Finding,
+    FindingFormat,
+    console_width,
+    emit,
+    fail,
+    machine_mode,
+    start_report,
+    progress,
+)
+from cli.workspace import find_root, is_checkout, output_paths
 
-def _find_repo_root() -> Path:
-    here = Path(__file__).resolve()
-    for candidate in (
-        here.parents[1],
-        *here.parents,
-        Path.cwd().resolve(),
-        *Path.cwd().resolve().parents,
-    ):
-        if (candidate / "CITATION.cff").exists() and (candidate / "book").is_dir():
-            return candidate
-    return here.parents[1]
 
-
-ROOT = _find_repo_root()
+ROOT = find_root()
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 BOOK_DIR = ROOT / "book"
-BUILD_DIR = BOOK_DIR / "_build"
-PDF_PATH = BUILD_DIR / "Architecture-2.0.pdf"
+BUILD_DIR, BOOK_STEM = output_paths(BOOK_DIR)
+PDF_PATH = BUILD_DIR / f"{BOOK_STEM}.pdf"
 HTML_PATH = BUILD_DIR / "index.html"
-EPUB_PATH = BUILD_DIR / "Architecture-2.0.epub"
+EPUB_PATH = BUILD_DIR / f"{BOOK_STEM}.epub"
 EPUBCHECK_VERSION = "5.3.0"
+_EPUBCHECK_HINT = "Run bash .github/scripts/install_epubcheck.sh and put the resulting bin directory first on PATH."
 LOG_DIR = BUILD_DIR / "logs"
 DEFAULT_REVIEW_WORKBENCH = ROOT.parent.parent / "PaperReviewWorkbench"
 LOOP_DIR = ROOT / ".arch2" / "reviews" / "loop"
@@ -82,9 +79,9 @@ DISCLOSURE_GATED_CONCEPTS = (
     "lighthouse prompt",
 )
 
-console = Console()
 
 app = typer.Typer(
+    cls=Arch2Group,
     name="arch2",
     help="Architecture 2.0: Principles of AI-Native System and Chip Design CLI.",
     invoke_without_command=True,
@@ -134,7 +131,7 @@ generate_app = typer.Typer(
 
 def print_arch2_welcome() -> None:
     """Renders the high-tech silicon die ASCII art welcome banner and quickstart guide."""
-    width = min(console.width, 88)
+    width = min(console_width(), 88)
     banner = (
         "[bold cyan]      █████╗ ██████╗  ██████╗██╗  ██╗    ██████╗     ██████╗ [/bold cyan]\n"
         "[bold cyan]     ██╔══██╗██╔══██╗██╔════╝██║  ██║    ╚════██╗   ██╔═████╗[/bold cyan]\n"
@@ -156,8 +153,8 @@ def print_arch2_welcome() -> None:
         "  [dim]Synthesis Lectures on Computer Architecture[/dim]"
     )
 
-    console.print()
-    console.print(
+    progress()
+    progress(
         Panel(
             text,
             box=box.ROUNDED,
@@ -188,30 +185,10 @@ def print_arch2_welcome() -> None:
         "Verify Quarto, EPUBCheck, Python, and manuscript build tools",
     )
 
-    console.print(t)
-    console.print(
+    progress(t)
+    progress(
         "[dim]Run [bold cyan]./arch2 --help[/bold cyan] for full options or [bold cyan]./arch2 book --help[/bold cyan] for manuscript authoring commands.[/dim]\n"
     )
-
-
-class FindingFormat(str, Enum):
-    """How findings are rendered.
-
-    ``table`` is for a human at a terminal. ``json`` and ``ndjson`` are for a
-    program or an agent applying the repairs; both keep every path intact,
-    which the Rich table cannot promise once a column has to wrap.
-    """
-
-    table = "table"
-    json = "json"
-    ndjson = "ndjson"
-
-
-# Set once by the root callback and read by the emitter. Findings are produced
-# deep inside the check functions, and threading a format argument through
-# every run_*_check signature would touch far more code than the choice is
-# worth.
-_finding_format = FindingFormat.table
 
 
 @app.callback(invoke_without_command=True)
@@ -225,8 +202,15 @@ def main(
     ),
 ) -> None:
     """Architecture 2.0: Principles of AI-Native System and Chip Design CLI."""
-    global _finding_format
-    _finding_format = output_format
+    start_report(ctx, output_format)
+    _suppression_cache.clear()
+    if ctx.invoked_subcommand and not is_checkout(ROOT):
+        fail(
+            "workspace",
+            "missing-workspace",
+            str(ROOT),
+            "Run inside an Arch2 checkout or set ARCH2_ROOT to the checkout directory.",
+        )
 
     if ctx.invoked_subcommand is None:
         print_arch2_welcome()
@@ -255,60 +239,6 @@ app.add_typer(verify_app, name="verify", hidden=True)
 app.add_typer(layout_app, name="layout", hidden=True)
 app.add_typer(review_app, name="review", hidden=True)
 app.add_typer(loop_app, name="loop", hidden=True)
-
-
-@dataclass(frozen=True)
-class Finding:
-    """One rule violation.
-
-    The first four attributes are what a human reads. The last three are what a
-    machine needs to repair the violation without re-deriving it: ``span`` is
-    the exact source substring at fault, ``replacement`` is what it should
-    become, and ``context`` is the unwrapped source line the span sits in.
-
-    A rule that can fill ``span`` and ``replacement`` describes a deterministic
-    edit, which is the same property that makes it safe to gate on. A rule that
-    can offer neither is asking for a judgment call and generally belongs at
-    warning severity.
-    """
-
-    severity: str
-    code: str
-    location: str
-    message: str
-    span: str | None = None
-    replacement: str | None = None
-    context: str | None = None
-
-    @property
-    def fixable(self) -> bool:
-        """True when the finding carries a deterministic edit."""
-        return self.span is not None and self.replacement is not None
-
-    def as_record(self) -> dict[str, Any]:
-        """Render as a flat record with the file path and line split out.
-
-        ``location`` is a display string and not always a file position; a
-        citation-reuse finding locates a BibTeX key, not a line. Splitting is
-        therefore best-effort, and ``path``/``line`` stay absent when the
-        location is not ``file:line``.
-        """
-        record: dict[str, Any] = {
-            "severity": self.severity,
-            "code": self.code,
-            "location": self.location,
-            "message": self.message,
-            "fixable": self.fixable,
-        }
-        match = re.match(r"^(?P<path>.+?):(?P<line>\d+)$", self.location)
-        if match:
-            record["path"] = match.group("path")
-            record["line"] = int(match.group("line"))
-        for key in ("span", "replacement", "context"):
-            value = getattr(self, key)
-            if value is not None:
-                record[key] = value
-        return record
 
 
 @dataclass(frozen=True)
@@ -604,25 +534,29 @@ def _relative(path: Path) -> str:
 def _run(
     cmd: list[str],
     *,
-    cwd: Path = ROOT,
+    cwd: Path | None = None,
     env: dict[str, str] | None = None,
     capture: bool = False,
+    timeout: float | None = None,
 ) -> subprocess.CompletedProcess[str]:
     merged_env = os.environ.copy()
     if env:
         merged_env.update(env)
     return subprocess.run(
         cmd,
-        cwd=str(cwd),
+        cwd=str(cwd or ROOT),
         env=merged_env,
         text=True,
+        errors="replace",
         capture_output=capture,
+        timeout=timeout,
+        stdout=sys.stderr if not capture and machine_mode() else None,
     )
 
 
 def _record_log(name: str, text: str) -> Path:
     LOG_DIR.mkdir(parents=True, exist_ok=True)
-    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     target = LOG_DIR / f"{name}-{stamp}.log"
     target.write_text(text, encoding="utf-8")
     (LOG_DIR / f"{name}-latest.log").write_text(text, encoding="utf-8")
@@ -630,28 +564,7 @@ def _record_log(name: str, text: str) -> Path:
 
 
 def _emit_findings(findings: Iterable[Finding], *, title: str) -> None:
-    rows = _filter_suppressed(findings)
-    if _finding_format is not FindingFormat.table:
-        _emit_findings_machine(rows, title=title)
-        return
-    if not rows:
-        console.print(f"[green]passed[/green] {title}")
-        return
-
-    table = Table(title=title, show_lines=False)
-    table.add_column("Severity", style="bold")
-    table.add_column("Code")
-    table.add_column("Location", overflow="fold")
-    table.add_column("Message", overflow="fold")
-    for finding in rows:
-        style = "red" if finding.severity == "error" else "yellow"
-        table.add_row(
-            f"[{style}]{finding.severity}[/{style}]",
-            finding.code,
-            finding.location,
-            finding.message,
-        )
-    console.print(table)
+    emit(_filter_suppressed(findings), title)
 
 
 SUPPRESSION_RE = re.compile(
@@ -735,54 +648,49 @@ def suppression_hygiene_findings(paths: list[Path] | None = None) -> list[Findin
     return findings
 
 
-def _emit_findings_machine(findings: list[Finding], *, title: str) -> None:
-    """Write findings as JSON or NDJSON on stdout.
-
-    Printed with the plain builtin rather than the Rich console. Rich wraps to
-    the terminal width, and a wrapped path is a broken path once something
-    downstream tries to open it.
-    """
-    records = [finding.as_record() for finding in findings]
-    if _finding_format is FindingFormat.ndjson:
-        for record in records:
-            print(json.dumps({"gate": title, **record}))
-        return
-    fixable = sum(1 for record in records if record["fixable"])
-    print(
-        json.dumps(
-            {
-                "gate": title,
-                "summary": {
-                    "total": len(records),
-                    "errors": sum(1 for r in records if r["severity"] == "error"),
-                    "warnings": sum(1 for r in records if r["severity"] == "warning"),
-                    "fixable": fixable,
-                    "codes": sorted({r["code"] for r in records}),
-                },
-                "findings": records,
-            },
-            indent=2,
-        )
-    )
-
-
 def _exit_if_failed(proc: subprocess.CompletedProcess[str], label: str) -> None:
     if proc.returncode == 0:
-        console.print(f"[green]passed[/green] {label}")
+        emit([], label)
         return
-    console.print(f"[red]failed[/red] {label}")
-    if proc.stdout:
-        console.print(proc.stdout)
-    if proc.stderr:
-        console.print(proc.stderr)
-    raise typer.Exit(proc.returncode)
+    _process_failure(proc, label, "Inspect the reported file and rerun this check.")
+
+
+def _process_failure(
+    proc: subprocess.CompletedProcess[str],
+    label: str,
+    action: str,
+    *,
+    log: Path | None = None,
+) -> None:
+    """Preserve the child status and a bounded excerpt, with a full log when available."""
+    transcript = "\n".join(filter(None, (proc.stdout, proc.stderr))).strip()
+    detail = transcript[-4000:] or "No output from the process."
+    command = proc.args if isinstance(proc.args, str) else proc.args[0]
+    message = f"{command} exited with status {proc.returncode}. {detail}"
+    if log:
+        message += f" Full transcript: {_relative(log)}"
+    emit(
+        [
+            Finding(
+                "error",
+                "process-failed",
+                str(command),
+                message,
+                action=action,
+                log=_relative(log) if log else None,
+                exit_code=proc.returncode,
+            )
+        ],
+        label,
+    )
+    raise typer.Exit(proc.returncode if proc.returncode > 0 else 128 - proc.returncode)
 
 
 def _exit_on_findings(
     findings: list[Finding], *, title: str, fail_on_warning: bool = False
 ) -> None:
     remaining = _filter_suppressed(findings)
-    _emit_findings(remaining, title=title)
+    emit(remaining, title)
     if any(
         finding.severity == "error"
         or (fail_on_warning and finding.severity == "warning")
@@ -1693,7 +1601,7 @@ DESCRIPTION_TEXTS_PATH = BOOK_DIR / "_springer" / "DescriptionTexts.txt"
 DESCRIPTION_ENTRY_RE = re.compile(
     r"^(?P<index>\d+) \(Fig\. (?P<number>[^)]*)\) - (?P<text>.*)$"
 )
-ALT_TEXT_EXPORT_PATH = BOOK_DIR / "_springer" / "Architecture-2.0-alt-text.xlsx"
+ALT_TEXT_EXPORT_PATH = BOOK_DIR / "_springer" / f"{BOOK_STEM}-alt-text.xlsx"
 
 
 def _alt_text_plain(text: str) -> str:
@@ -2293,7 +2201,7 @@ def run_alt_text_export(out: Path = ALT_TEXT_EXPORT_PATH) -> None:
         if recorded
         else "manuscript order; build the PDF and run ./arch2 verify alt-text to confirm"
     )
-    console.print(
+    progress(
         f"[green]generated[/green] {_relative(out)} ({len(images)} images; figure "
         f"numbers from {source})"
     )
@@ -2557,6 +2465,36 @@ def _pdf_font_embedding(reader: Any) -> dict[str, bool]:
     return fonts
 
 
+def _invalid_pdf(path: Path, error: Exception) -> Finding:
+    return Finding(
+        "error",
+        "invalid-pdf",
+        _relative(path),
+        f"Cannot read PDF: {error}",
+        action="Supply a readable PDF or rerun arch2 book build --pdf.",
+    )
+
+
+@contextmanager
+def _open_layout_pdf(path: Path) -> Iterator[Any]:
+    try:
+        import pdfplumber
+        from pdfplumber.utils.exceptions import PdfminerException
+    except ImportError:
+        fail(
+            "layout",
+            "missing-pdfplumber",
+            "python",
+            "Install the project dependencies with python -m pip install -e . and retry.",
+        )
+
+    try:
+        with pdfplumber.open(str(path)) as pdf:
+            yield pdf
+    except PdfminerException as exc:
+        _exit_on_findings([_invalid_pdf(path, exc)], title="layout audit")
+
+
 def pdf_findings(pdf_path: Path = PDF_PATH) -> list[Finding]:
     """Check that the rendered PDF embeds every font and declares title, author, and language.
 
@@ -2566,9 +2504,14 @@ def pdf_findings(pdf_path: Path = PDF_PATH) -> list[Finding]:
     assistive reader announces before the first page.
     """
     location = _relative(pdf_path)
-    if not pdf_path.exists():
+    if not pdf_path.is_file():
         return [
-            Finding("error", "missing-pdf", location, "rendered PDF does not exist")
+            Finding(
+                "error",
+                "missing-pdf",
+                location,
+                "rendered PDF does not exist. Run arch2 book build --pdf or supply an existing PDF.",
+            )
         ]
     try:
         from pypdf import PdfReader
@@ -2582,7 +2525,12 @@ def pdf_findings(pdf_path: Path = PDF_PATH) -> list[Finding]:
             )
         ]
     logging.getLogger("pypdf").setLevel(logging.ERROR)
-    reader = PdfReader(str(pdf_path))
+    from pypdf.errors import PdfReadError
+
+    try:
+        reader = PdfReader(str(pdf_path))
+    except PdfReadError as exc:
+        return [_invalid_pdf(pdf_path, exc)]
     findings: list[Finding] = []
     missing = sorted(
         name for name, embedded in _pdf_font_embedding(reader).items() if not embedded
@@ -3311,7 +3259,37 @@ def _load_quarto_config() -> tuple[dict, list[Finding]]:
             )
         ]
     try:
-        return yaml.safe_load(quarto_path.read_text(encoding="utf-8")) or {}, []
+        config = yaml.safe_load(quarto_path.read_text(encoding="utf-8"))
+        if not isinstance(config, dict) or not isinstance(config.get("book"), dict):
+            return {}, [
+                Finding(
+                    "error",
+                    "invalid-quarto-config",
+                    _relative(quarto_path),
+                    "Expected a YAML mapping with a book section. Check indentation and book.chapters.",
+                )
+            ]
+        for field in ("chapters", "appendices"):
+            value = config["book"].get(field)
+            if value is not None and not isinstance(value, list):
+                return {}, [
+                    Finding(
+                        "error",
+                        "invalid-quarto-config",
+                        _relative(quarto_path),
+                        f"Expected book.{field} to be a list of manuscript paths.",
+                    )
+                ]
+        if "project" in config and not isinstance(config["project"], dict):
+            return {}, [
+                Finding(
+                    "error",
+                    "invalid-quarto-config",
+                    _relative(quarto_path),
+                    "Expected project to be a YAML mapping. Check project.type and project.output-dir.",
+                )
+            ]
+        return config, []
     except yaml.YAMLError as exc:
         return {}, [
             Finding(
@@ -3573,13 +3551,13 @@ def _scan_rendered_text(
 
 
 def pdf_unresolved_findings(pdf_path: Path = PDF_PATH) -> list[Finding]:
-    if not pdf_path.exists():
+    if not pdf_path.is_file():
         return [
             Finding(
                 "error",
                 "missing-pdf",
                 _relative(pdf_path),
-                "rendered PDF does not exist",
+                "rendered PDF does not exist. Run arch2 book build --pdf or supply an existing PDF.",
             )
         ]
     try:
@@ -3596,7 +3574,12 @@ def pdf_unresolved_findings(pdf_path: Path = PDF_PATH) -> list[Finding]:
 
     logging.getLogger("pypdf").setLevel(logging.ERROR)
     findings: list[Finding] = []
-    reader = PdfReader(str(pdf_path))
+    from pypdf.errors import PdfReadError
+
+    try:
+        reader = PdfReader(str(pdf_path))
+    except PdfReadError as exc:
+        return [_invalid_pdf(pdf_path, exc)]
     for page_number, page in enumerate(reader.pages, start=1):
         text = page.extract_text() or ""
         findings.extend(
@@ -3646,13 +3629,13 @@ def html_unresolved_findings(html_root: Path = BUILD_DIR) -> list[Finding]:
 
 
 def epub_unresolved_findings(epub_path: Path = EPUB_PATH) -> list[Finding]:
-    if not epub_path.exists():
+    if not epub_path.is_file():
         return [
             Finding(
                 "error",
                 "missing-epub",
                 _relative(epub_path),
-                "rendered EPUB does not exist",
+                "rendered EPUB does not exist. Run arch2 book build --epub or pass --epub PATH.",
             )
         ]
     findings: list[Finding] = []
@@ -3789,7 +3772,6 @@ def generated_asset_findings() -> list[Finding]:
         if path.suffix.lower() not in GENERATED_ASSET_SUFFIXES:
             continue
         if path.suffix.lower() in {".svg", ".pdf", ".png"} and status.strip() == "M":
-            current_path = ROOT / path
             continue
         findings.append(
             Finding(
@@ -4017,18 +3999,23 @@ def count_pdf_visual_xobjects(pdf_path: Path) -> tuple[int, list[tuple[int, int]
 
 
 def pdf_figure_findings(pdf_path: Path = PDF_PATH) -> list[Finding]:
-    if not pdf_path.exists():
+    if not pdf_path.is_file():
         return [
             Finding(
                 "error",
                 "missing-pdf",
                 _relative(pdf_path),
-                "rendered PDF does not exist",
+                "rendered PDF does not exist. Run arch2 book build --pdf or supply an existing PDF.",
             )
         ]
 
     expected = count_qmd_figures()
-    actual, pages = count_pdf_visual_xobjects(pdf_path)
+    from pypdf.errors import PdfReadError
+
+    try:
+        actual, pages = count_pdf_visual_xobjects(pdf_path)
+    except PdfReadError as exc:
+        return [_invalid_pdf(pdf_path, exc)]
     if actual < 0:
         return [
             Finding(
@@ -4051,13 +4038,13 @@ def pdf_figure_findings(pdf_path: Path = PDF_PATH) -> list[Finding]:
 
 
 def html_findings(html_path: Path = HTML_PATH) -> list[Finding]:
-    if not html_path.exists():
+    if not html_path.is_file():
         return [
             Finding(
                 "error",
                 "missing-html",
                 _relative(html_path),
-                "rendered HTML index does not exist",
+                "rendered HTML index does not exist. Run arch2 book build --html or pass --html PATH.",
             )
         ]
 
@@ -4215,13 +4202,13 @@ def _epub_visible_text(payload: bytes) -> str:
 
 
 def epub_findings(epub_path: Path = EPUB_PATH) -> list[Finding]:
-    if not epub_path.exists():
+    if not epub_path.is_file():
         return [
             Finding(
                 "error",
                 "missing-epub",
                 _relative(epub_path),
-                "rendered EPUB does not exist",
+                "rendered EPUB does not exist. Run arch2 book build --epub or pass --epub PATH.",
             )
         ]
 
@@ -4456,7 +4443,7 @@ def run_epubcheck(epub_path: Path = EPUB_PATH) -> None:
                     "error",
                     "missing-epubcheck",
                     _relative(epub_path),
-                    f"EPUBCheck {EPUBCHECK_VERSION} is required for EPUB publication",
+                    f"EPUBCheck {EPUBCHECK_VERSION} is required for EPUB publication. {_EPUBCHECK_HINT}",
                 )
             ],
             title="EPUBCheck",
@@ -4474,7 +4461,7 @@ def run_epubcheck(epub_path: Path = EPUB_PATH) -> None:
                     "error",
                     "epubcheck-version",
                     executable,
-                    f"EPUBCheck {EPUBCHECK_VERSION} is required; found {version_output.strip() or 'an unreadable version'}",
+                    f"EPUBCheck {EPUBCHECK_VERSION} is required; found {version_output.strip() or 'an unreadable version'}. {_EPUBCHECK_HINT}",
                 )
             ],
             title="EPUBCheck",
@@ -4484,11 +4471,14 @@ def run_epubcheck(epub_path: Path = EPUB_PATH) -> None:
     transcript = (proc.stdout or "") + ("\n" + proc.stderr if proc.stderr else "")
     log_path = _record_log("epubcheck", transcript)
     if proc.returncode != 0:
-        console.print(f"[red]failed[/red] EPUBCheck transcript: {_relative(log_path)}")
-        console.print(transcript[-6000:])
-        raise typer.Exit(proc.returncode)
-    console.print(f"[green]passed[/green] EPUBCheck {EPUBCHECK_VERSION}")
-    console.print(f"[dim]transcript: {_relative(log_path)}[/dim]")
+        _process_failure(
+            proc,
+            "EPUBCheck",
+            "Inspect the reported EPUB entry and rebuild with arch2 book build --epub.",
+            log=log_path,
+        )
+    emit([], f"EPUBCheck {EPUBCHECK_VERSION}")
+    progress(f"[dim]transcript: {_relative(log_path)}[/dim]")
 
 
 def strip_namespace(tag: str) -> str:
@@ -5255,15 +5245,11 @@ def _is_layout_interstitial(profile: LayoutPageProfile) -> bool:
 
 
 def layout_page_profiles(pdf_path: Path) -> list[LayoutPageProfile]:
-    try:
-        import pdfplumber
-    except ImportError:
-        return []
-    if not pdf_path.exists():
+    if not pdf_path.is_file():
         return []
 
     profiles: list[LayoutPageProfile] = []
-    with pdfplumber.open(str(pdf_path)) as pdf:
+    with _open_layout_pdf(pdf_path) as pdf:
         for page_index, page in enumerate(pdf.pages, start=1):
             width = float(page.width)
             height = float(page.height)
@@ -5374,30 +5360,18 @@ def scan_pdf_geometry(
     bleed_tolerance: float = 1.0,
     max_findings: int = 80,
 ) -> list[Finding]:
-    try:
-        import pdfplumber
-    except ImportError:
-        return [
-            Finding(
-                "error",
-                "missing-pdfplumber",
-                "python",
-                "pdfplumber is required for PDF geometry scanning",
-            )
-        ]
-
-    if not pdf_path.exists():
+    if not pdf_path.is_file():
         return [
             Finding(
                 "error",
                 "missing-pdf",
                 _relative(pdf_path),
-                "rendered PDF does not exist",
+                "rendered PDF does not exist. Run arch2 book build --pdf or supply an existing PDF.",
             )
         ]
 
     findings: list[Finding] = []
-    with pdfplumber.open(str(pdf_path)) as pdf:
+    with _open_layout_pdf(pdf_path) as pdf:
         for page_index, page in enumerate(pdf.pages, start=1):
             width = float(page.width)
             height = float(page.height)
@@ -5521,31 +5495,20 @@ def footnote_overflow_findings(
     running footer and body prose are excluded) and reports the offending note's
     text, which is the actionable signal for shortening or rebalancing it.
     """
-    try:
-        import pdfplumber
-    except ImportError:
-        return [
-            Finding(
-                "error",
-                "missing-pdfplumber",
-                "python",
-                "pdfplumber is required for PDF geometry scanning",
-            )
-        ]
-    if not pdf_path.exists():
+    if not pdf_path.is_file():
         return [
             Finding(
                 "error",
                 "missing-pdf",
                 _relative(pdf_path),
-                "rendered PDF does not exist",
+                "rendered PDF does not exist. Run arch2 book build --pdf or supply an existing PDF.",
             )
         ]
 
     from collections import Counter
 
     findings: list[Finding] = []
-    with pdfplumber.open(str(pdf_path)) as pdf:
+    with _open_layout_pdf(pdf_path) as pdf:
         for page_index, page in enumerate(pdf.pages, start=1):
             height = float(page.height)
             chars = [c for c in page.chars if str(c.get("text", "")).strip()]
@@ -5954,7 +5917,7 @@ def render_layout_repair_markdown(packet: dict) -> str:
 
 def _emit_layout_repair_items(items: list[LayoutRepairItem]) -> None:
     if not items:
-        console.print("[green]passed[/green] layout doctor")
+        progress("[green]passed[/green] layout doctor")
         return
     table = Table(title="layout doctor", show_lines=False)
     table.add_column("ID", style="bold")
@@ -5973,7 +5936,7 @@ def _emit_layout_repair_items(items: list[LayoutRepairItem]) -> None:
             item.location,
             _compact_text(item.suggested_action, limit=92),
         )
-    console.print(table)
+    progress(table)
 
 
 def run_layout_check(
@@ -7996,7 +7959,7 @@ def run_glossary_check() -> None:
 def run_glossary_generation() -> None:
     LUA_GLOSSARY_FILTER_PATH.parent.mkdir(parents=True, exist_ok=True)
     LUA_GLOSSARY_FILTER_PATH.write_text(generate_glossary_lua(), encoding="utf-8")
-    console.print(f"[green]generated[/green] {_relative(LUA_GLOSSARY_FILTER_PATH)}")
+    progress(f"[green]generated[/green] {_relative(LUA_GLOSSARY_FILTER_PATH)}")
 
 
 # Function words that an acronym skips over, so they never begin an expansion
@@ -8339,7 +8302,7 @@ def run_generated_asset_check() -> None:
     if os.environ.get("ARCH2_SKIP_ASSET_DRIFT") == "1":
         findings = generated_asset_findings()
         if findings:
-            console.print(
+            progress(
                 f"[yellow]warning[/yellow] {len(findings)} generated asset(s) "
                 "drifted after render; skipped as non-blocking for the site "
                 "deploy (ARCH2_SKIP_ASSET_DRIFT=1)"
@@ -8406,10 +8369,12 @@ def _latest_loop_artifact(
         reverse=True,
     )
     if not matches:
-        console.print(
-            f"[red]missing loop artifact[/red] no {kind}-*.{suffix} in {_relative(target_dir)}"
+        fail(
+            "review loop",
+            "missing-artifact",
+            _relative(target_dir),
+            f"No {kind}-*.{suffix} found. Run arch2 book loop {kind} or pass the input file explicitly.",
         )
-        raise typer.Exit(1)
     return matches[0]
 
 
@@ -9010,7 +8975,7 @@ def run_python_check() -> None:
         ]
     )
     if not sources:
-        console.print("[yellow]skipped[/yellow] Python syntax: no helper scripts found")
+        progress("[yellow]skipped[/yellow] Python syntax: no helper scripts found")
         return
     proc = _run(
         [sys.executable, "-m", "py_compile", *[str(path) for path in sources]],
@@ -9059,7 +9024,13 @@ _LATEX_SCRATCH_PATTERNS = (
     "DescriptionTexts.txt",
 )
 _PREPARE_SCRIPT = BOOK_DIR / "scripts" / "prepare_render.py"
-_RENDER_FORMATS = ("html", "pdf", "epub")
+
+
+def _artifacts() -> dict[str, Path]:
+    return {"html": HTML_PATH, "pdf": PDF_PATH, "epub": EPUB_PATH}
+
+
+_RENDER_FORMATS = tuple(_artifacts())
 
 
 def _prepare_figures() -> None:
@@ -9068,25 +9039,29 @@ def _prepare_figures() -> None:
     Formerly the Quarto pre-render hook. The CLI now drives it explicitly so the
     build pipeline is owned end to end here rather than by Quarto lifecycle hooks.
     """
-    console.print("[cyan]preparing[/cyan] figures and chapter images")
+    progress("[cyan]preparing[/cyan] figures and chapter images")
     proc = _run([sys.executable, str(_PREPARE_SCRIPT)], cwd=ROOT, capture=True)
     if proc.returncode != 0:
-        console.print("[red]figure preparation failed[/red]")
-        console.print(((proc.stdout or "") + (proc.stderr or ""))[-4000:])
-        raise typer.Exit(proc.returncode)
+        _process_failure(
+            proc,
+            "figure preparation",
+            "Check the named figure and run arch2 doctor for missing tools.",
+        )
 
 
 def _render_book_navbar() -> None:
-    console.print("[cyan]rendering[/cyan] book navbar from shared metadata")
+    progress("[cyan]rendering[/cyan] book navbar from shared metadata")
     proc = _run(
         [sys.executable, str(ROOT / ".github/scripts/render_book_navbar.py")],
         cwd=ROOT,
         capture=True,
     )
     if proc.returncode != 0:
-        console.print("[red]book navbar render failed[/red]")
-        console.print(((proc.stdout or "") + (proc.stderr or ""))[-4000:])
-        raise typer.Exit(proc.returncode)
+        _process_failure(
+            proc,
+            "book navbar",
+            "Check _global/navbar.yml and rerun arch2 book validate book-navbar.",
+        )
 
 
 @contextmanager
@@ -9121,11 +9096,14 @@ def _resolve_formats(to: str) -> list[str]:
         else [t.strip() for t in to.split(",") if t.strip()]
     )
     if not fmts or any(f not in _RENDER_FORMATS for f in fmts):
-        console.print(
-            "[red]invalid render target[/red] use: all, or a comma list of html, pdf, epub"
+        fail(
+            "render",
+            "invalid-target",
+            to,
+            f"Use --to all or a comma-separated list of {', '.join(_RENDER_FORMATS)}.",
+            exit_code=2,
         )
-        raise typer.Exit(2)
-    return fmts
+    return list(dict.fromkeys(fmts))
 
 
 def _render_one(
@@ -9145,7 +9123,43 @@ def _render_one(
     clobber each other's output.
     """
     fmts = _resolve_formats(to)
-
+    config, problems = _load_quarto_config()
+    if problems:
+        _exit_on_findings(problems, title="render")
+    if (
+        not isinstance(config.get("project"), dict)
+        or config["project"].get("output-dir") != BUILD_DIR.name
+    ):
+        fail(
+            "render",
+            "invalid-output-dir",
+            _relative(BOOK_DIR / "_quarto.yml"),
+            "Set project.output-dir to a dedicated, non-symlinked directory directly under book/.",
+        )
+    if not shutil.which("quarto"):
+        fail(
+            "render",
+            "missing-quarto",
+            "quarto",
+            "Install Quarto and put it on PATH. Run arch2 doctor to confirm.",
+        )
+    if BUILD_DIR.is_symlink() or (
+        BUILD_DIR.exists()
+        and (
+            not BUILD_DIR.is_dir()
+            or (
+                BUILD_DIR.name != "_build"
+                and any(BUILD_DIR.iterdir())
+                and not any(path.is_file() for path in _artifacts().values())
+            )
+        )
+    ):
+        fail(
+            "render",
+            "unsafe-output-dir",
+            _relative(BUILD_DIR),
+            "Choose a dedicated output directory in book/_quarto.yml.",
+        )
     _render_book_navbar()
     _prepare_figures()
 
@@ -9172,23 +9186,26 @@ def _render_one(
     # every render: the release version when ARCH2_VERSION is set (publish), the
     # static default otherwise (so local builds leave no git diff). Included ahead
     # of springer-header.tex via _quarto.yml include-in-header.
-    version_tex = ROOT / "book" / "tex" / "version.tex"
+    version_tex = BOOK_DIR / "tex" / "version.tex"
     release_label = (
         f"Release {release_version}" if release_version else "Development build"
     )
     publish_date = os.environ.get("ARCH2_PUBLISH_DATE", "").strip()
     if publish_date:
         cmd.extend(["-M", f"date:{publish_date}"])
-    console.print(f"[cyan]rendering[/cyan] {' '.join(cmd)}")
+    progress(f"[cyan]rendering[/cyan] {' '.join(cmd)}")
     with _temporary_version_tex(version_tex, release_label):
         proc = _run(cmd, cwd=ROOT, env=env, capture=True)
     transcript = (proc.stdout or "") + ("\n" + proc.stderr if proc.stderr else "")
     log_path = _record_log("render", transcript)
 
     if proc.returncode != 0:
-        console.print(f"[red]render failed[/red] transcript: {_relative(log_path)}")
-        console.print(transcript[-4000:])
-        raise typer.Exit(proc.returncode)
+        _process_failure(
+            proc,
+            "render",
+            "Inspect the first Quarto error in the log and retry the build.",
+            log=log_path,
+        )
 
     # When we rendered everything to build a subset, drop the unrequested
     # single-file outputs so `build --html --pdf` leaves exactly HTML + PDF.
@@ -9198,32 +9215,36 @@ def _render_one(
         if "epub" not in fmts and EPUB_PATH.exists():
             EPUB_PATH.unlink()
 
-    if "pdf" in fmts:
-        console.print(f"[green]rendered[/green] {_relative(PDF_PATH)}")
-    if "html" in fmts:
-        console.print(f"[green]rendered[/green] {_relative(HTML_PATH)}")
-    if "epub" in fmts:
-        console.print(f"[green]rendered[/green] {_relative(EPUB_PATH)}")
-    console.print(f"[dim]transcript: {_relative(log_path)}[/dim]")
+    for fmt in fmts:
+        artifact = _artifacts()[fmt]
+        if not artifact.is_file():
+            fail(
+                "render",
+                "missing-output",
+                _relative(artifact),
+                f"Quarto finished without the requested {fmt} file. Check the output path in {_relative(log_path)} and book/_quarto.yml.",
+            )
+        progress(f"[green]rendered[/green] {_relative(artifact)}")
+    progress(f"[dim]transcript: {_relative(log_path)}[/dim]")
     tex_path = generated_tex()
     if keep_tex and tex_path:
-        console.print(f"[dim]generated TeX: {_relative(tex_path)}[/dim]")
+        progress(f"[dim]generated TeX: {_relative(tex_path)}[/dim]")
 
     # Native finalization (formerly the Quarto post-render hook).
     if "html" in fmts:
         normalized_link_count = normalize_html_hub_links(BUILD_DIR)
         if normalized_link_count:
-            console.print(
+            progress(
                 f"[green]normalized[/green] {normalized_link_count} HTML hub links"
             )
         chapter_ref_count = normalize_html_chapter_refs(BUILD_DIR)
         if chapter_ref_count:
-            console.print(
+            progress(
                 f"[green]named[/green] {chapter_ref_count} chapter references on the home page"
             )
         orcid_icon_count = normalize_html_orcid_icons(BUILD_DIR)
         if orcid_icon_count:
-            console.print(
+            progress(
                 f"[green]named[/green] {orcid_icon_count} ORCID author badges for screen readers"
             )
         run_html_check(HTML_PATH)
@@ -9234,10 +9255,14 @@ def _render_one(
         try:
             normalized_count = normalize_epub_xhtml(EPUB_PATH)
         except (ET.ParseError, zipfile.BadZipFile) as exc:
-            console.print(f"[red]EPUB XHTML normalization failed[/red] {exc}")
-            raise typer.Exit(1) from exc
+            fail(
+                "EPUB",
+                "invalid-epub",
+                _relative(EPUB_PATH),
+                f"Cannot normalize EPUB XHTML: {exc}. Check the package and rebuild with arch2 book build --epub.",
+            )
         if normalized_count:
-            console.print(
+            progress(
                 f"[green]normalized[/green] {normalized_count} EPUB XHTML attributes"
             )
         _exit_on_findings(epub_findings(EPUB_PATH), title="EPUB package")
@@ -9345,7 +9370,7 @@ def build(
         chosen = [t for t, on in (("html", html), ("pdf", pdf), ("epub", epub)) if on]
         to = ",".join(chosen)
     shown = list(_RENDER_FORMATS) if to == "all" else to.split(",")
-    console.print(f"[cyan]build[/cyan] targets: {', '.join(shown)}")
+    progress(f"[cyan]build[/cyan] targets: {', '.join(shown)}")
     _render_one(
         to,
         layout=layout,
@@ -9366,132 +9391,68 @@ def preview(
     pdf: bool = typer.Option(False, "--pdf", help="Build PDF."),
     epub: bool = typer.Option(False, "--epub", help="Build EPUB."),
 ) -> None:
-    """Render a single chapter for quick preview by commenting out others in _quarto.yml."""
-    if not any([html, pdf, epub]):
-        html = True  # Default to HTML preview if no format specified
+    """Render one manuscript chapter in an isolated preview directory."""
+    from cli.preview import preview_project, resolve_chapter
 
-    path = Path(chapter)
-    if not path.exists():
-        candidates = [
-            BOOK_DIR / "contents" / "chapters" / chapter,
-            BOOK_DIR / "contents" / "frontmatter" / chapter,
-            BOOK_DIR / "contents" / "backmatter" / chapter,
-            BOOK_DIR / "contents" / "parts" / chapter,
-            BOOK_DIR / chapter,
-        ]
-        found = False
-        for c in candidates:
-            if c.is_dir():
-                qmds = sorted(c.glob("*.qmd"))
-                if qmds:
-                    path = qmds[0]
-                    found = True
-                    break
-            elif c.is_file() and c.suffix == ".qmd":
-                path = c
-                found = True
-                break
-            elif c.with_suffix(".qmd").is_file():
-                path = c.with_suffix(".qmd")
-                found = True
-                break
-
-        if not found:
-            for c_dir in sorted(
-                (BOOK_DIR / "contents" / "chapters").glob(f"*{chapter}*")
-            ):
-                if c_dir.is_dir():
-                    qmds = sorted(c_dir.glob("*.qmd"))
-                    if qmds:
-                        path = qmds[0]
-                        found = True
-                        break
-
-        if not found:
-            console.print(f"[red]Could not find chapter or file:[/red] {chapter}")
-            raise typer.Exit(1)
-
-    _render_book_navbar()
-    _prepare_figures()
-
-    chosen = [t for t, on in (("html", html), ("pdf", pdf), ("epub", epub)) if on]
+    chosen = [
+        fmt
+        for fmt, enabled in (("html", html), ("pdf", pdf), ("epub", epub))
+        if enabled
+    ]
     if len(chosen) > 1:
-        console.print(
-            "[yellow]Warning: Quarto preview only supports one format at a time well. Using the first one.[/yellow]"
+        fail(
+            "preview",
+            "multiple-formats",
+            chapter,
+            "Choose one of --html, --pdf or --epub.",
+            exit_code=2,
+        )
+    fmt = chosen[0] if chosen else "html"
+    config, findings = _load_quarto_config()
+    if findings:
+        _exit_on_findings(findings, title="preview")
+    entries = _manifest_qmd_entries(config)
+    target = resolve_chapter(chapter, BOOK_DIR, entries)
+    if not shutil.which("quarto"):
+        fail(
+            "preview",
+            "missing-quarto",
+            "quarto",
+            "Install Quarto and run arch2 doctor to check PATH.",
         )
 
-    fmt = chosen[0]
-
-    quarto_yml = BOOK_DIR / "_quarto.yml"
-    backup_yml = BOOK_DIR / "_quarto.yml.bak"
-
-    if not quarto_yml.exists():
-        console.print("[red]Could not find _quarto.yml[/red]")
-        raise typer.Exit(1)
-
-    try:
-        target_rel = path.resolve().relative_to(BOOK_DIR.resolve()).as_posix()
-    except ValueError:
-        target_rel = f"chapters/{path.parent.name}/{path.name}"
-
-    try:
-        import shutil
-        import re
-
-        shutil.copy2(quarto_yml, backup_yml)
-
-        with open(quarto_yml, "r") as f:
-            content = f.read()
-
-        # Replace chapters section
-        # Finds '  chapters:\n' up to '\n  appendices:'
-        chapters_replacement = f"\n  chapters:\n    - index.qmd\n    - {target_rel}"
-        content = re.sub(
-            r"\n\s*chapters:\n(?:.*?)(?=\n\s*appendices:)",
-            chapters_replacement,
-            content,
-            flags=re.DOTALL,
-        )
-
-        # Replace appendices section
-        # Finds '\n  appendices:' up to '\nwebsite:'
-        appendices_replacement = "\n  appendices: []"
-        content = re.sub(
-            r"\n\s*appendices:\n(?:.*?)(?=\nwebsite:)",
-            appendices_replacement,
-            content,
-            flags=re.DOTALL,
-        )
-
-        with open(quarto_yml, "w") as f:
-            f.write(content)
-
-        render_cmd = ["quarto", "render", str(BOOK_DIR), "--to", fmt]
-        console.print(f"[cyan]preview[/cyan] rendering {target_rel} to {fmt}...")
-        _run(render_cmd, cwd=ROOT)
-        console.print(f"[green]Done.[/green]")
-
-        # Determine the generated file and open it
-        if fmt == "pdf":
-            out_file = BUILD_DIR / "Architecture-2.0.pdf"
-        elif fmt == "html":
-            out_file = BUILD_DIR / "index.html"
-        elif fmt == "epub":
-            out_file = BUILD_DIR / "Architecture-2.0.epub"
-        else:
-            out_file = None
-
-        if out_file and out_file.exists():
-            console.print(f"[cyan]Opening {out_file.name}...[/cyan]")
-            import subprocess
-
-            subprocess.run(["open", str(out_file)])
-
-    finally:
-        if backup_yml.exists():
-            import shutil
-
-            shutil.move(backup_yml, quarto_yml)
+    output = ROOT / ".arch2" / "preview"
+    output.mkdir(parents=True, exist_ok=True)
+    with preview_project(BOOK_DIR, config, target, BUILD_DIR) as project:
+        proc = _run(["quarto", "render", str(project), "--to", fmt], capture=True)
+        transcript = "\n".join(filter(None, (proc.stdout, proc.stderr)))
+        log = _record_log("preview", transcript)
+        if proc.returncode:
+            _process_failure(
+                proc,
+                "preview",
+                "Inspect the Quarto error and retry this chapter.",
+                log=log,
+            )
+        rendered = project / BUILD_DIR.name
+        artifact = rendered / _artifacts()[fmt].name
+        if not artifact.is_file():
+            fail(
+                "preview",
+                "missing-output",
+                str(artifact.name),
+                f"Check the output filename in {_relative(log)}.",
+            )
+        destination = Path(tempfile.mkdtemp(prefix=f"{target.stem}-", dir=output))
+        shutil.move(str(rendered), str(destination / "output"))
+    result = destination / "output" / artifact.name
+    emit([], f"preview {_relative(result)}")
+    if not machine_mode() and sys.platform == "darwin" and sys.stdout.isatty():
+        proc = _run(["open", str(result)], capture=True)
+        if proc.returncode:
+            _process_failure(
+                proc, "open preview", f"Open {_relative(result)} manually."
+            )
 
 
 @book_app.command("clean", rich_help_panel="Build & Preview")
@@ -9501,7 +9462,14 @@ def clean(
         False, "--scratch-only", help="Only remove LaTeX scratch files; keep _build."
     ),
 ) -> None:
-    """Remove build outputs (_build/) and stray LaTeX scratch files."""
+    """Remove build outputs and stray LaTeX scratch files."""
+    if not scratch_only and (BUILD_DIR.name != "_build" or BUILD_DIR.is_symlink()):
+        fail(
+            "clean",
+            "unsafe-output-dir",
+            _relative(BUILD_DIR),
+            "Only the standard _build directory can be removed automatically. Use --scratch-only.",
+        )
     removed = 0
     for pattern in _LATEX_SCRATCH_PATTERNS:
         for path in BOOK_DIR.glob(pattern):
@@ -9510,11 +9478,11 @@ def clean(
                 removed += 1
     if not scratch_only and BUILD_DIR.exists():
         shutil.rmtree(BUILD_DIR)
-        console.print(
+        progress(
             f"[green]cleaned[/green] {_relative(BUILD_DIR)} and {removed} LaTeX scratch file(s)"
         )
     else:
-        console.print(f"[green]cleaned[/green] {removed} LaTeX scratch file(s)")
+        progress(f"[green]cleaned[/green] {removed} LaTeX scratch file(s)")
 
 
 @book_app.command("serve", rich_help_panel="Build & Preview")
@@ -9535,17 +9503,19 @@ def serve(
             refresh=False,
             bottom_clearance=72.0,
         )
-    if not HTML_PATH.exists():
-        console.print(
-            "[red]no HTML build found[/red] run 'arch2 build --html' first, or drop --no-build"
+    if not HTML_PATH.is_file():
+        fail(
+            "serve",
+            "missing-html",
+            _relative(HTML_PATH),
+            "Run arch2 book build --html or drop --no-build.",
         )
-        raise typer.Exit(1)
-    console.print(
+    progress(
         f"[cyan]serving[/cyan] {_relative(BUILD_DIR)} at http://127.0.0.1:{port}/  (Ctrl-C to stop)"
     )
-    _run(
+    proc = _run(
         [
-            "python3",
+            sys.executable,
             "-m",
             "http.server",
             str(port),
@@ -9555,6 +9525,14 @@ def serve(
             str(BUILD_DIR),
         ]
     )
+
+    if proc.returncode:
+        fail(
+            "serve",
+            "server-failed",
+            str(port),
+            "Check the port and retry with --port on an unused port.",
+        )
 
 
 @validate_app.command("refs")
@@ -9772,20 +9750,50 @@ def apply_fixable_findings(findings: Iterable[Finding]) -> tuple[int, list[str]]
             f"{finding.span!r} -> {finding.replacement!r}"
         )
 
+    # Validate the entire batch before writing any source. An edit may be
+    # stale or overlap a different rule's replacement on the same line.
+    updates: dict[Path, str] = {}
     applied = 0
     for relative, per_line in by_file.items():
         path = ROOT / relative
-        lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+        if (
+            not path.resolve().is_relative_to(BOOK_DIR.resolve())
+            or path.suffix != ".qmd"
+        ):
+            fail(
+                "book fix",
+                "unsafe-repair-path",
+                relative,
+                "Only manuscript QMD files inside book/ can be edited.",
+            )
+        lines = path.read_bytes().decode("utf-8").splitlines(keepends=True)
         for line_no, edits in sorted(per_line.items()):
+            if not 1 <= line_no <= len(lines):
+                fail(
+                    "book fix",
+                    "stale-repair",
+                    f"{relative}:{line_no}",
+                    "Line no longer exists. Rerun arch2 book fix before applying changes.",
+                )
             index = line_no - 1
             ending = ""
             body = lines[index]
             while body.endswith(("\n", "\r")):
                 ending = body[-1] + ending
                 body = body[:-1]
-            lines[index] = apply_line_edits(body, edits) + ending
+            try:
+                lines[index] = apply_line_edits(body, edits) + ending
+            except ValueError as exc:
+                fail(
+                    "book fix",
+                    "stale-repair",
+                    f"{relative}:{line_no}",
+                    f"{exc}. Inspect overlapping edits with arch2 book fix and resolve them manually.",
+                )
             applied += len(edits)
-        path.write_text("".join(lines), encoding="utf-8")
+        updates[path] = "".join(lines)
+    for path, updated in updates.items():
+        path.write_bytes(updated.encode("utf-8"))
     return applied, log
 
 
@@ -9810,11 +9818,12 @@ def fix_command(
     skipped = len(findings) - len(fixable)
 
     if not fixable:
-        console.print(f"[green]nothing to fix[/green] ({skipped} need a decision)")
+        emit([], "repairable findings")
+        progress(f"[green]nothing to fix[/green] ({skipped} need a decision)")
         return
     if not apply:
         _emit_findings(fixable, title="repairable findings (dry run)")
-        console.print(
+        progress(
             f"[yellow]dry run[/yellow] {len(fixable)} repairable, {skipped} need a "
             "decision; rerun with --apply"
         )
@@ -9822,8 +9831,8 @@ def fix_command(
 
     applied, log = apply_fixable_findings(fixable)
     for entry in log:
-        console.print(f"[green]fixed[/green] {entry}")
-    console.print(f"[green]applied[/green] {applied} repair(s); {skipped} left alone")
+        progress(f"[green]fixed[/green] {entry}")
+    progress(f"[green]applied[/green] {applied} repair(s); {skipped} left alone")
 
 
 def source_repairable_findings() -> list[Finding]:
@@ -9899,6 +9908,11 @@ def check_standard(
     ),
 ) -> None:
     """Run the standard rendered-manuscript gate."""
+    _check_rendered(include_svg=False, fail_on_warning=fail_on_layout_warning)
+
+
+def _check_rendered(*, include_svg: bool, fail_on_warning: bool) -> None:
+    """Run the common gates in order, stopping at the first blocking finding."""
     run_refs_check()
     run_bibliography_check()
     run_footnote_check()
@@ -9915,7 +9929,9 @@ def check_standard(
     run_citation_check(show_context=False)
     _exit_on_findings(epub_findings(EPUB_PATH), title="EPUB package")
     run_epubcheck(EPUB_PATH)
-    run_layout_check(fail_on_warning=fail_on_layout_warning)
+    if include_svg:
+        run_svg_check()
+    run_layout_check(fail_on_warning=fail_on_warning)
 
 
 @check_app.command("strict")
@@ -9925,24 +9941,7 @@ def check_strict(
     ),
 ) -> None:
     """Run the standard gate plus strict SVG text-fit checks."""
-    run_refs_check()
-    run_bibliography_check()
-    run_footnote_check()
-    run_prose_style_check()
-    run_caption_check()
-    run_structure_check()
-    run_abbreviations_check()
-    run_glossary_check()
-    run_figures_check()
-    run_alt_text_render_check()
-    run_pdf_check()
-    run_rendered_unresolved_check()
-    run_generated_asset_check()
-    run_citation_check(show_context=False)
-    _exit_on_findings(epub_findings(EPUB_PATH), title="EPUB package")
-    run_epubcheck(EPUB_PATH)
-    run_svg_check()
-    run_layout_check(fail_on_warning=fail_on_layout_warning)
+    _check_rendered(include_svg=True, fail_on_warning=fail_on_layout_warning)
 
 
 @check_app.command("layout", hidden=True)
@@ -9998,7 +9997,7 @@ def layout_scan(
         json_out.write_text(
             json.dumps([asdict(f) for f in findings], indent=2), encoding="utf-8"
         )
-        console.print(f"[dim]wrote {_relative(json_out)}[/dim]")
+        progress(f"[dim]wrote {_relative(json_out)}[/dim]")
     if any(
         f.severity == "error" or (fail_on_warning and f.severity == "warning")
         for f in findings
@@ -10035,12 +10034,21 @@ def layout_doctor(
     ),
 ) -> None:
     """Create an LLM-ready repair packet for visual PDF layout polish."""
-    if not pdf.exists():
-        console.print(f"[red]missing PDF[/red] {_relative(pdf)}")
-        raise typer.Exit(1)
+    if not pdf.is_file():
+        fail(
+            "PDF",
+            "missing-pdf",
+            _relative(pdf),
+            "Run arch2 book build --pdf or supply an existing PDF.",
+        )
     if sparse_clearance <= 0 or bottom_clearance <= 0 or min_body_words < 0:
-        console.print("[red]invalid layout doctor thresholds[/red]")
-        raise typer.Exit(2)
+        fail(
+            "layout",
+            "invalid-thresholds",
+            str(pdf),
+            "Use positive --bottom-clearance and --sparse-clearance values and a nonnegative --min-body-words.",
+            exit_code=2,
+        )
 
     packet = layout_repair_packet(
         pdf,
@@ -10055,13 +10063,13 @@ def layout_doctor(
     if json_out:
         json_out.parent.mkdir(parents=True, exist_ok=True)
         json_out.write_text(json.dumps(packet, indent=2), encoding="utf-8")
-        console.print(f"[dim]wrote {_relative(json_out)}[/dim]")
+        progress(f"[dim]wrote {_relative(json_out)}[/dim]")
     if markdown_out:
         markdown_out.parent.mkdir(parents=True, exist_ok=True)
         markdown_out.write_text(markdown, encoding="utf-8")
-        console.print(f"[dim]wrote {_relative(markdown_out)}[/dim]")
+        progress(f"[dim]wrote {_relative(markdown_out)}[/dim]")
     if print_markdown:
-        console.print(markdown)
+        progress(markdown)
     if fail_on_error and any(item.severity == "error" for item in items):
         raise typer.Exit(1)
 
@@ -10086,29 +10094,38 @@ def layout_contact_sheet(
     """Render a figure/table page contact sheet for visual manuscript QA."""
     normalized = kind.lower()
     if normalized not in {"figures", "tables"}:
-        console.print(
-            "[red]invalid contact-sheet kind[/red] use one of: figures, tables"
+        fail("layout", "invalid-kind", kind, "Choose figures or tables.", exit_code=2)
+    if not pdf.is_file():
+        fail(
+            "PDF",
+            "missing-pdf",
+            _relative(pdf),
+            "Run arch2 book build --pdf or supply an existing PDF.",
         )
-        raise typer.Exit(2)
-    if not pdf.exists():
-        console.print(f"[red]missing PDF[/red] {_relative(pdf)}")
-        raise typer.Exit(1)
     if columns < 1 or thumbnail_width < 80 or dpi < 30:
-        console.print("[red]invalid contact-sheet geometry[/red]")
-        raise typer.Exit(2)
+        fail(
+            "layout",
+            "invalid-geometry",
+            str(pdf),
+            "Set --columns to at least 1, --thumbnail-width to at least 80 and --dpi to at least 30.",
+            exit_code=2,
+        )
 
     try:
         from PIL import Image, ImageDraw, ImageFont
         from pypdf import PdfReader
     except ImportError as exc:
-        console.print(f"[red]missing dependency[/red] {exc.name}")
-        console.print("Install Pillow and pypdf, then rerun the command.")
-        raise typer.Exit(1)
+        fail(
+            "layout",
+            "missing-dependency",
+            str(exc.name),
+            "Install Pillow and pypdf in the active Python environment and retry.",
+        )
 
     logging.getLogger("pypdf").setLevel(logging.ERROR)
 
     noun = "Figure" if normalized == "figures" else "Table"
-    number_pattern = rf"[A-Z]?\d+(?:\.\d+)?"
+    number_pattern = r"[A-Z]?\d+(?:\.\d+)?"
     page_pattern = (
         re.compile(rf"{noun}\s*{number_pattern}")
         if include_references
@@ -10122,7 +10139,12 @@ def layout_contact_sheet(
         sheet_path = ROOT / sheet_path
     sheet_path.parent.mkdir(parents=True, exist_ok=True)
 
-    reader = PdfReader(str(pdf))
+    from pypdf.errors import PdfReadError
+
+    try:
+        reader = PdfReader(str(pdf))
+    except PdfReadError as exc:
+        _exit_on_findings([_invalid_pdf(pdf, exc)], title="contact sheet")
     pages: list[tuple[int, list[str]]] = []
     for page_number, page in enumerate(reader.pages, start=1):
         text = page.extract_text() or ""
@@ -10137,7 +10159,7 @@ def layout_contact_sheet(
 
     if not pages:
         mode = "references" if include_references else "captions"
-        console.print(f"[yellow]no {noun.lower()} {mode} found[/yellow]")
+        progress(f"[yellow]no {noun.lower()} {mode} found[/yellow]")
         raise typer.Exit(1)
 
     page_list = out_dir / f"{stem}-pages.txt"
@@ -10168,17 +10190,20 @@ def layout_contact_sheet(
             ],
             capture=True,
         )
-        if proc.returncode != 0:
-            console.print(f"[red]failed[/red] render PDF page {page_number}")
-            if proc.stdout:
-                console.print(proc.stdout)
-            if proc.stderr:
-                console.print(proc.stderr)
-            raise typer.Exit(proc.returncode)
+        if proc.returncode:
+            _process_failure(
+                proc,
+                f"render PDF page {page_number}",
+                "Check the PDF and pdftoppm installation.",
+            )
         rendered = sorted(out_dir.glob(f"page-{page_number:03d}-*.png"))
         if not rendered:
-            console.print(f"[red]missing rendered page[/red] {page_number}")
-            raise typer.Exit(1)
+            fail(
+                "contact sheet",
+                "missing-page",
+                str(pdf),
+                f"No image for page {page_number}. Check the page number and pdftoppm output.",
+            )
 
         image = Image.open(rendered[-1]).convert("RGB")
         ratio = thumbnail_width / image.width
@@ -10218,8 +10243,8 @@ def layout_contact_sheet(
         sheet.paste(tile, (x, y))
 
     sheet.save(sheet_path)
-    console.print(f"[green]wrote[/green] {_relative(sheet_path)}")
-    console.print(f"[dim]pages: {len(pages)}; list: {_relative(page_list)}[/dim]")
+    progress(f"[green]wrote[/green] {_relative(sheet_path)}")
+    progress(f"[dim]pages: {len(pages)}; list: {_relative(page_list)}[/dim]")
 
 
 @review_app.command("open")
@@ -10242,20 +10267,29 @@ def review_open(
     workbench_path = workbench or Path(
         os.environ.get("ARCH2_REVIEW_WORKBENCH", str(DEFAULT_REVIEW_WORKBENCH))
     )
-    if not workbench_path.exists():
-        console.print(f"[red]missing review bench engine[/red] {workbench_path}")
-        raise typer.Exit(1)
+    if not workbench_path.is_dir():
+        fail(
+            "review",
+            "missing-workbench",
+            str(workbench_path),
+            "Set ARCH2_REVIEW_WORKBENCH or pass --workbench PATH to the PaperReviewWorkbench checkout.",
+        )
 
     tex_path = tex or generated_tex()
     if tex_path is None or not tex_path.exists():
-        console.print("[red]missing generated TeX[/red]")
-        console.print(
-            "Run [cyan]./arch2 render --keep-tex[/cyan] first, then retry [cyan]./arch2 review open[/cyan]."
+        fail(
+            "review",
+            "missing-tex",
+            str(tex_path or BUILD_DIR),
+            "Run arch2 book build --pdf --keep-tex or pass --tex PATH.",
         )
-        raise typer.Exit(1)
-    if not pdf.exists():
-        console.print(f"[red]missing PDF[/red] {_relative(pdf)}")
-        raise typer.Exit(1)
+    if not pdf.is_file():
+        fail(
+            "PDF",
+            "missing-pdf",
+            _relative(pdf),
+            "Run arch2 book build --pdf or supply an existing PDF.",
+        )
 
     env = {"PYTHONPATH": str(workbench_path)}
     cmd = [
@@ -10273,13 +10307,18 @@ def review_open(
     ]
     if no_browser:
         cmd.append("--no-browser")
-    console.print(f"[cyan]Arch2 review bench[/cyan] http://127.0.0.1:{port}")
-    console.print(f"[dim]engine: {workbench_path}[/dim]")
-    console.print(
+    progress(f"[cyan]Arch2 review bench[/cyan] http://127.0.0.1:{port}")
+    progress(f"[dim]engine: {workbench_path}[/dim]")
+    progress(
         f"[dim]comments: {_relative(BOOK_DIR / '.paper-review' / 'comments.json')}[/dim]"
     )
     proc = _run(cmd, cwd=ROOT, env=env, capture=False)
-    raise typer.Exit(proc.returncode)
+    if proc.returncode:
+        _process_failure(
+            proc,
+            "external command",
+            "Check the preceding diagnostic and retry the command.",
+        )
 
 
 @loop_app.command("packet")
@@ -10298,8 +10337,8 @@ def loop_packet(
     """Generate a manuscript packet for an improvement loop."""
     body = build_loop_packet(scope=scope, focus=focus)
     path = _write_loop_artifact("packet", body, out_dir=out_dir)
-    console.print(f"[green]wrote[/green] {_relative(path)}")
-    console.print(
+    progress(f"[green]wrote[/green] {_relative(path)}")
+    progress(
         f"[dim]latest: {_relative(_loop_output_dir(out_dir) / 'packet-latest.md')}[/dim]"
     )
 
@@ -10327,16 +10366,19 @@ def loop_review(
     if not packet_path.is_absolute():
         packet_path = ROOT / packet_path
     if not packet_path.exists():
-        console.print(f"[red]missing packet[/red] {_relative(packet_path)}")
-        raise typer.Exit(1)
+        fail(
+            "review loop",
+            "missing-packet",
+            _relative(packet_path),
+            "Run arch2 book loop packet first or provide --packet PATH.",
+        )
 
     try:
         review_text = run_loop_review(
             packet_path, reviewer=reviewer, model=model, timeout=timeout
         )
     except RuntimeError as exc:
-        console.print(f"[red]review failed[/red] {exc}")
-        raise typer.Exit(1) from exc
+        fail("review loop", "review-failed", reviewer, str(exc))
 
     header = "\n".join(
         [
@@ -10350,8 +10392,8 @@ def loop_review(
         ]
     )
     path = _write_loop_artifact("review", header + review_text, out_dir=out_dir)
-    console.print(f"[green]wrote[/green] {_relative(path)}")
-    console.print(
+    progress(f"[green]wrote[/green] {_relative(path)}")
+    progress(
         f"[dim]latest: {_relative(_loop_output_dir(out_dir) / 'review-latest.md')}[/dim]"
     )
 
@@ -10370,15 +10412,19 @@ def loop_triage(
     if not review_path.is_absolute():
         review_path = ROOT / review_path
     if not review_path.exists():
-        console.print(f"[red]missing review[/red] {_relative(review_path)}")
-        raise typer.Exit(1)
+        fail(
+            "review loop",
+            "missing-review",
+            _relative(review_path),
+            "Run arch2 book loop review first or provide --review PATH.",
+        )
 
     body = build_triage(
         review_path.read_text(encoding="utf-8"), review_path=review_path
     )
     path = _write_loop_artifact("triage", body, out_dir=out_dir)
-    console.print(f"[green]wrote[/green] {_relative(path)}")
-    console.print(
+    progress(f"[green]wrote[/green] {_relative(path)}")
+    progress(
         f"[dim]latest: {_relative(_loop_output_dir(out_dir) / 'triage-latest.md')}[/dim]"
     )
 
@@ -10399,15 +10445,19 @@ def loop_learn(
     if not triage_path.is_absolute():
         triage_path = ROOT / triage_path
     if not triage_path.exists():
-        console.print(f"[red]missing triage[/red] {_relative(triage_path)}")
-        raise typer.Exit(1)
+        fail(
+            "review loop",
+            "missing-triage",
+            _relative(triage_path),
+            "Run arch2 book loop triage first or provide --triage PATH.",
+        )
 
     body = build_learning_report(
         triage_path.read_text(encoding="utf-8"), triage_path=triage_path
     )
     path = _write_loop_artifact("learning", body, out_dir=out_dir)
-    console.print(f"[green]wrote[/green] {_relative(path)}")
-    console.print(
+    progress(f"[green]wrote[/green] {_relative(path)}")
+    progress(
         f"[dim]latest: {_relative(_loop_output_dir(out_dir) / 'learning-latest.md')}[/dim]"
     )
 
@@ -10437,15 +10487,14 @@ def loop_run(
     """Run packet -> review -> triage -> learn as one manuscript-improvement loop."""
     packet_body = build_loop_packet(scope=scope, focus=focus)
     packet_path = _write_loop_artifact("packet", packet_body, out_dir=out_dir)
-    console.print(f"[green]packet[/green] {_relative(packet_path)}")
+    progress(f"[green]packet[/green] {_relative(packet_path)}")
 
     try:
         review_text = run_loop_review(
             packet_path, reviewer=reviewer, model=model, timeout=timeout
         )
     except RuntimeError as exc:
-        console.print(f"[red]review failed[/red] {exc}")
-        raise typer.Exit(1) from exc
+        fail("review loop", "review-failed", reviewer, str(exc))
 
     review_header = "\n".join(
         [
@@ -10461,18 +10510,18 @@ def loop_run(
     review_path = _write_loop_artifact(
         "review", review_header + review_text, out_dir=out_dir
     )
-    console.print(f"[green]review[/green] {_relative(review_path)}")
+    progress(f"[green]review[/green] {_relative(review_path)}")
 
     triage_body = build_triage(
         review_path.read_text(encoding="utf-8"), review_path=review_path
     )
     triage_path = _write_loop_artifact("triage", triage_body, out_dir=out_dir)
-    console.print(f"[green]triage[/green] {_relative(triage_path)}")
+    progress(f"[green]triage[/green] {_relative(triage_path)}")
 
     learning_body = build_learning_report(triage_body, triage_path=triage_path)
     learning_path = _write_loop_artifact("learning", learning_body, out_dir=out_dir)
-    console.print(f"[green]learning[/green] {_relative(learning_path)}")
-    console.print(
+    progress(f"[green]learning[/green] {_relative(learning_path)}")
+    progress(
         "[dim]next: inspect triage/learning, apply one scoped edit, then render/check[/dim]"
     )
 
@@ -10512,8 +10561,13 @@ def loop_section(
                 cmd.append(str(replacement))
     if out and action == "packet":
         cmd.extend(["--out", str(out)])
-    proc = subprocess.run(cmd, cwd=ROOT)
-    raise typer.Exit(proc.returncode)
+    proc = _run(cmd, cwd=ROOT)
+    if proc.returncode:
+        _process_failure(
+            proc,
+            "external command",
+            "Check the preceding diagnostic and retry the command.",
+        )
 
 
 @app.command("doctor", rich_help_panel="System Diagnostics")
@@ -10533,28 +10587,67 @@ def doctor() -> None:
     table.add_column("Subsystem / Tool", style="bold cyan")
     table.add_column("Status", justify="center")
     table.add_column("Role / Detail")
+    findings = []
     for name, cmd, role in checks:
-        if shutil.which(cmd[0]) is None:
-            table.add_row(
-                name, "[red]missing[/red]", f"{role} (not found on host PATH)"
-            )
-            continue
-        proc = _run(cmd, capture=True)
-        status = (
-            "[green]ok[/green]" if proc.returncode == 0 else "[yellow]missing[/yellow]"
+        hint = (
+            _EPUBCHECK_HINT
+            if name == "epubcheck"
+            else f"Install {name}, check PATH and retry arch2 doctor."
         )
-        output = (proc.stdout or proc.stderr or "").strip()
-        if name == "epubcheck" and not _has_required_epubcheck_version(output):
-            status = "[yellow]wrong version[/yellow]"
-        detail = output.splitlines()
-        first_line = detail[0] if detail else role
-        table.add_row(name, status, first_line[:60])
+        executable = shutil.which(cmd[0])
+        if executable is None:
+            findings.append(
+                Finding(
+                    "error",
+                    "missing-tool",
+                    name,
+                    f"{role} is missing from PATH.",
+                    action=hint,
+                )
+            )
+            table.add_row(name, "[red]missing[/red]", role)
+            continue
+        try:
+            proc = _run(cmd, capture=True, timeout=15)
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            findings.append(
+                Finding("error", "tool-probe-failed", executable, str(exc), action=hint)
+            )
+            table.add_row(name, "[red]failed[/red]", str(exc))
+            continue
+        output = "\n".join(filter(None, (proc.stdout, proc.stderr))).strip()
+        state = "[green]ok[/green]"
+        if proc.returncode != 0:
+            state = "[red]failed[/red]"
+            findings.append(
+                Finding(
+                    "error",
+                    "tool-probe-failed",
+                    executable,
+                    output or "Version probe failed.",
+                    action=hint,
+                    exit_code=proc.returncode,
+                )
+            )
+        elif name == "epubcheck" and not _has_required_epubcheck_version(output):
+            state = "[red]wrong version[/red]"
+            findings.append(
+                Finding(
+                    "error",
+                    "epubcheck-version",
+                    executable,
+                    f"Expected EPUBCheck v{EPUBCHECK_VERSION}, found {output or 'no version'}.",
+                    action=hint,
+                )
+            )
+        table.add_row(name, state, output.splitlines()[0] if output else role)
     table.add_row(
         "monograph PDF",
         "[green]ok[/green]" if PDF_PATH.exists() else "[dim]missing[/dim]",
         _relative(PDF_PATH),
     )
-    console.print(table)
+    progress(table)
+    _exit_on_findings(findings, title="toolchain")
 
 
 def run_cli() -> None:
