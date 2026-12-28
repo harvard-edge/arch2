@@ -40,4 +40,4 @@ The IDs are not reused.
 
 ## Passages moved between chapters, 2026-12-24
 
-- **CLM-03-026, retired.** Its sentence moved to `11-ownership`, where the claim is now CLM-11-061. IDs are not reused.
+- **CLM-03-026, retired.** Its sentence moved to `10-ownership`, where the claim is now CLM-11-061. IDs are not reused.

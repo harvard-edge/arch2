@@ -14,6 +14,7 @@ sys.path.insert(0, str(ROOT / "book"))
 from _python.plots import COLORS, apply_style
 
 FIGURE = "fig-ch07-accumulator-range"
+LABEL_PT = 7.2  # the figure is drawn at its printed width
 CHAPTER_IMAGES = ROOT / "book/contents/chapters/07-feedback/images"
 FORMATS = [("Half", "FP16", "o", "workload"),
            ("Single", "FP32", "s", "designspace"),
@@ -26,8 +27,10 @@ def plot(observations, destination):
     devices = sorted({row["device"] for row in rows})
     kintex = next(row for row in rows if (row["device"], row["precision"]) == ("xc7k70t", "Double"))
     apply_style()
-    fig, (ratios, example) = plt.subplots(1, 2, figsize=(5.7, 2.34), width_ratios=(1.12, 1.0))
-    fig.subplots_adjust(left=.128, right=.994, bottom=.273, top=.86, wspace=.19)
+    mpl.rcParams.update({"axes.titlesize": 7.4, "axes.labelsize": LABEL_PT, "xtick.labelsize": LABEL_PT,
+                         "ytick.labelsize": LABEL_PT, "legend.fontsize": LABEL_PT})
+    fig, (ratios, example) = plt.subplots(1, 2, figsize=(4.96, 2.34), width_ratios=(1.03, 1.0))
+    fig.subplots_adjust(left=.135, right=.985, bottom=.273, top=.88, wspace=.16)
     for precision, label, marker, color in FORMATS:
         selected = {row["device"]: row for row in rows if row["precision"] == precision}
         x = [int(selected[d]["full_luts"]) / int(selected[d]["quarter_luts"]) for d in devices]
@@ -48,24 +51,24 @@ def plot(observations, destination):
     example.set_axis_off()
     example.set(xlim=(0, 1), ylim=(0, 1))
     example.set_title("(b)  Kintex-7 with FP64 ports", loc="left", pad=8)
-    x = (0.01, .72, .975)
+    x = (0.01, .69, .985)
     for position, label in zip(x, ("Configuration", "Full", "Reduced")):
         example.text(position, .90, label, ha="left" if position == x[0] else "right",
-                     weight="bold", fontsize=7)
+                     weight="bold", fontsize=LABEL_PT)
     example.plot([x[0], x[-1]], [.84, .84], color=COLORS["ink"], lw=.7)
     for y, field, label in ((.69,"luts","Lookup tables"), (.53,"dsps","DSP blocks"), (.37,"input_msb","Highest input bit")):
-        example.text(x[0], y, label, fontsize=7)
+        example.text(x[0], y, label, fontsize=LABEL_PT)
         for side, col in (("full", x[1]), ("quarter", x[2])):
-            example.text(col, y, format(int(kintex[f"{side}_{field}"]), "d" if field == "input_msb" else ",d"), ha="right", fontsize=7)
+            example.text(col, y, format(int(kintex[f"{side}_{field}"]), "d" if field == "input_msb" else ",d"), ha="right", fontsize=LABEL_PT)
     exponent = int(kintex["quarter_input_msb"]) + 1
     if exponent > int(kintex["full_input_msb"]) or exponent > int(kintex["full_sum_msb"]):
         raise ValueError("Witness exceeds the full-range bounds")
     power = rf"$2^{{{exponent}}}$"
     example.plot([x[0], x[-1]], [.29, .29], color=COLORS["grid"], lw=.75)
-    example.text(x[0], .13, f"Output for {power}", fontsize=7)
-    example.text(x[1], .13, power, ha="right", fontsize=7)
-    example.text(x[2], .13, "NaN", ha="right", weight="bold", fontsize=7)
-    example.text(x[0], -.09, "Specified output for a fresh accumulation.", fontsize=6.25, color=COLORS["muted"])
+    example.text(x[0], .13, f"Output for {power}", fontsize=LABEL_PT)
+    example.text(x[1], .13, power, ha="right", fontsize=LABEL_PT)
+    example.text(x[2], .13, "NaN", ha="right", weight="bold", fontsize=LABEL_PT)
+    example.text(x[0], -.09, "Specified output for a fresh accumulation.", fontsize=LABEL_PT, color=COLORS["muted"])
     destination.mkdir(parents=True, exist_ok=True)
     with mpl.rc_context({"svg.hashsalt": FIGURE}):
         for fmt, meta in (("svg",{"Date":None}), ("pdf",{"CreationDate":None}), ("png",{})):

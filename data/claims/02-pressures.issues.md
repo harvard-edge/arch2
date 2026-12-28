@@ -61,17 +61,22 @@ The chapter was not edited. Each item names the claim and what was checked.
 
 ## Passages moved between chapters, 2026-12-24
 
-- **CLM-02-124, retired.** Its sentence moved to `10-evaluation`, where the claim is now CLM-10-067. IDs are not reused.
-- **CLM-02-127, retired.** Its sentence moved to `10-evaluation`, where the claim is now CLM-10-068. IDs are not reused.
-- **CLM-02-128, retired.** Its sentence moved to `10-evaluation`, where the claim is now CLM-10-069. IDs are not reused.
-- **CLM-02-129, retired.** Its sentence moved to `10-evaluation`, where the claim is now CLM-10-070. IDs are not reused.
-- **CLM-02-130, retired.** Its sentence moved to `10-evaluation`, where the claim is now CLM-10-071. IDs are not reused.
-- **CLM-02-097, retired.** Its sentence moved to `10-evaluation`, where the claim is now CLM-10-072. IDs are not reused.
-- **CLM-02-098, retired.** Its sentence moved to `10-evaluation`, where the claim is now CLM-10-073. IDs are not reused.
-- **CLM-02-055, retired.** Its sentence moved to `10-evaluation`, where the claim is now CLM-10-079. IDs are not reused.
-- **CLM-02-096, retired.** Its sentence moved to `10-evaluation`, where the claim is now CLM-10-080. IDs are not reused.
-- **CLM-02-120, retired.** Its sentence moved to `10-evaluation`, where the claim is now CLM-10-081. IDs are not reused.
-- **CLM-02-121, retired.** Its sentence moved to `10-evaluation`, where the claim is now CLM-10-082. IDs are not reused.
-- **CLM-02-122, retired.** Its sentence moved to `10-evaluation`, where the claim is now CLM-10-083. IDs are not reused.
-- **CLM-02-123, retired.** Its sentence moved to `10-evaluation`, where the claim is now CLM-10-084. IDs are not reused.
-- **CLM-02-125, retired.** Its sentence moved to `10-evaluation`, where the claim is now CLM-10-085. IDs are not reused.
+- **CLM-02-124, retired.** Its sentence moved to `08-evaluation`, where the claim is now CLM-10-067. IDs are not reused.
+- **CLM-02-127, retired.** Its sentence moved to `08-evaluation`, where the claim is now CLM-10-068. IDs are not reused.
+- **CLM-02-128, retired.** Its sentence moved to `08-evaluation`, where the claim is now CLM-10-069. IDs are not reused.
+- **CLM-02-129, retired.** Its sentence moved to `08-evaluation`, where the claim is now CLM-10-070. IDs are not reused.
+- **CLM-02-130, retired.** Its sentence moved to `08-evaluation`, where the claim is now CLM-10-071. IDs are not reused.
+- **CLM-02-097, retired.** Its sentence moved to `08-evaluation`, where the claim is now CLM-10-072. IDs are not reused.
+- **CLM-02-098, retired.** Its sentence moved to `08-evaluation`, where the claim is now CLM-10-073. IDs are not reused.
+- **CLM-02-055, retired.** Its sentence moved to `08-evaluation`, where the claim is now CLM-10-079. IDs are not reused.
+- **CLM-02-096, retired.** Its sentence moved to `08-evaluation`, where the claim is now CLM-10-080. IDs are not reused.
+- **CLM-02-120, retired.** Its sentence moved to `08-evaluation`, where the claim is now CLM-10-081. IDs are not reused.
+- **CLM-02-121, retired.** Its sentence moved to `08-evaluation`, where the claim is now CLM-10-082. IDs are not reused.
+- **CLM-02-122, retired.** Its sentence moved to `08-evaluation`, where the claim is now CLM-10-083. IDs are not reused.
+- **CLM-02-123, retired.** Its sentence moved to `08-evaluation`, where the claim is now CLM-10-084. IDs are not reused.
+- **CLM-02-125, retired.** Its sentence moved to `08-evaluation`, where the claim is now CLM-10-085. IDs are not reused.
+
+## Retired or moved in the 2026-12-28 citation pass
+
+- **CLM-02-401, retired.** The Wiener epigraph left the chapter. IDs are not reused.
+- **CLM-02-503, received.** The Brooks epigraph moved here from `09-transfer`, where it was CLM-09-201.

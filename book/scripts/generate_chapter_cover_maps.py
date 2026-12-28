@@ -1,9 +1,21 @@
 #!/usr/bin/env python3
-"""Generate the twelve Architecture 2.0 chapter-opening cover maps."""
+"""Draw early versions of the chapter-opening cover maps into a folder outside the book.
+
+The saved files book/contents/chapters/*/images/ch*-cover-map.svg are the sources of the cover
+maps. They were edited by hand after this script last wrote them, so what this script draws is
+older than the book. It is kept as a record and as a starting point for a new diagram.
+
+For that reason the script never writes to a cover map in the book. It needs an output folder,
+refuses any folder inside book/, and refuses to replace a file that exists. To change a cover
+map, edit its SVG and render the PDF and PNG twins with rsvg-convert.
+
+Usage: python3 book/scripts/generate_chapter_cover_maps.py OUT_DIR
+"""
 
 from __future__ import annotations
 
 import html
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -48,6 +60,7 @@ class Chapter:
 
     @property
     def target(self) -> Path:
+        """The saved cover map in the book, which this script never writes."""
         return (
             ROOT
             / "book"
@@ -127,7 +140,7 @@ CHAPTERS = (
     Chapter(
         9,
         3,
-        "09-patterns",
+        "09-transfer",
         "TRANSFER WITH CONDITIONS",
         "Reusable units can move; conclusions stay with their evidence",
         "A source record meets a changed condition, after which units are carried, updated, replaced, or retired and target claims are checked anew.",
@@ -135,7 +148,7 @@ CHAPTERS = (
     Chapter(
         10,
         3,
-        "10-evaluation",
+        "08-evaluation",
         "EVALUATE THE RIGHT OBJECT",
         "Name the object, then judge the complete claim",
         "Evaluation distinguishes the object, four judgments, a matched alternative, deliberate challenges, and a qualified claim that is not a commitment.",
@@ -143,7 +156,7 @@ CHAPTERS = (
     Chapter(
         11,
         3,
-        "11-ownership",
+        "10-ownership",
         "SEPARATE OWNERSHIP FROM COMMITMENT",
         "Technical assessment does not authorize itself",
         "Substantial AI-native design work and architectural ownership remain distinct from a named commitment authority inside an accountable organization.",
@@ -151,7 +164,7 @@ CHAPTERS = (
     Chapter(
         12,
         4,
-        "12-ecosystem",
+        "11-ecosystem",
         "SEPARATE EFFORT FROM COORDINATION",
         "Start locally; coordinate when the claim expands",
         "One team can improve records and comparisons now, while cross-team, physical or silicon, and public-program claims require different shared infrastructure.",
@@ -437,7 +450,7 @@ def chapter_2(svg: SVG) -> None:
         106,
         "Relieve the limiting work",
         (
-            "point assistance / AI-native system",
+            "AI-assisted / AI-guided / AI-native",
             "conventional method / no added assistance",
             "authoritative checks remain",
         ),
@@ -1138,19 +1151,22 @@ def render(chapter: Chapter) -> str:
     return svg.finish()
 
 
-def main() -> None:
-    for chapter in CHAPTERS:
-        target = chapter.target
-        if not target.parent.exists():
-            continue
-        if target.exists() and any(
-            marker in target.read_text(encoding="utf-8")
-            for marker in ("<<<<<<<", "=======", ">>>>>>>")
-        ):
-            raise SystemExit(f"refusing to overwrite conflict markers in {target}")
-        target.write_text(render(chapter), encoding="utf-8")
-        print(target.relative_to(ROOT))
+def main(arguments: list[str]) -> None:
+    if len(arguments) != 1:
+        raise SystemExit(__doc__)
+    out_dir = Path(arguments[0]).resolve()
+    if out_dir.is_relative_to(ROOT / "book"):
+        raise SystemExit(f"refusing to write inside the book: {out_dir}")
+    targets = {chapter: out_dir / chapter.target.name for chapter in CHAPTERS}
+    existing = [str(target) for target in targets.values() if target.exists()]
+    if existing:
+        raise SystemExit("refusing to replace existing files:\n" + "\n".join(existing))
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for chapter, target in targets.items():
+        with target.open("x", encoding="utf-8") as handle:
+            handle.write(render(chapter))
+        print(target)
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1:])

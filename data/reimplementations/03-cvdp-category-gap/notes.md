@@ -1,7 +1,7 @@
 # Spec 03 notes: CVDP category gap
 
 ## What I did
-`compute.py` reads `inputs/book/contents/chapters/10-evaluation/data/fig-ch10-cvdp-category-gap/chapter10-cvdp-category-pass1.csv` (sha256 `d46b7003...4490b0`, recorded in full in `result.json`) and computes every spec output with exact arithmetic. `result.json` has `readings` (one spec-shaped entry per reading, plus the ranges at file precision as `spec_to_rtl_range_pct` and `checker_range_pct`), `meta`, `overall_check_flags`, and `source_comparison`. Every number below is measured from those files unless marked otherwise.
+`compute.py` reads `inputs/book/contents/chapters/08-evaluation/data/fig-ch10-cvdp-category-gap/chapter10-cvdp-category-pass1.csv` (sha256 `d46b7003...4490b0`, recorded in full in `result.json`) and computes every spec output with exact arithmetic. `result.json` has `readings` (one spec-shaped entry per reading, plus the ranges at file precision as `spec_to_rtl_range_pct` and `checker_range_pct`), `meta`, `overall_check_flags`, and `source_comparison`. Every number below is measured from those files unless marked otherwise.
 
 ## Dropped and skipped
 - Rows dropped: 0 of 72.

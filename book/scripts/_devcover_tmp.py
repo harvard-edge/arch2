@@ -125,7 +125,7 @@ CHAPTERS = (
     Chapter(
         9,
         3,
-        "09-patterns",
+        "09-transfer",
         "TRANSFER WITH CONDITIONS",
         "Reusable units can move; conclusions stay with their evidence",
         "A source record meets a changed condition, after which units are carried, updated, replaced, or retired and target claims are checked anew.",
@@ -133,7 +133,7 @@ CHAPTERS = (
     Chapter(
         10,
         3,
-        "10-evaluation",
+        "08-evaluation",
         "EVALUATE THE RIGHT OBJECT",
         "Name the object, then judge the complete claim",
         "Evaluation distinguishes the object, four judgments, a matched alternative, deliberate challenges, and a qualified claim that is not a commitment.",
@@ -141,7 +141,7 @@ CHAPTERS = (
     Chapter(
         11,
         3,
-        "11-ownership",
+        "10-ownership",
         "SEPARATE OWNERSHIP FROM COMMITMENT",
         "Technical assessment does not authorize itself",
         "Substantial AI-native design work and architectural ownership remain distinct from a named commitment authority inside an accountable organization.",
@@ -149,7 +149,7 @@ CHAPTERS = (
     Chapter(
         12,
         4,
-        "12-ecosystem",
+        "11-ecosystem",
         "SEPARATE EFFORT FROM COORDINATION",
         "Start locally; coordinate when the claim expands",
         "One team can improve records and comparisons now, while cross-team, physical or silicon, and public-program claims require different shared infrastructure.",

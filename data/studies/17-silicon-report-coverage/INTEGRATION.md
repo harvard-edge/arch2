@@ -4,7 +4,7 @@ Status: optional prose only, proposed October 17, 2026. There is no figure in
 this packet. See the [selection proposal](../../../integration/manage-work-tree/PLOT_INTEGRATION_PROPOSAL.md).
 
 Use the shared-data-schema discussion in
-[Chapter 12](../../../book/contents/chapters/12-ecosystem/12-ecosystem.qmd),
+[Chapter 12](../../../book/contents/chapters/11-ecosystem/11-ecosystem.qmd),
 after its explanation of schema interpretation and before implementation
 access (currently around lines 96–102). The chapter's Tiny Tapeout shuttle
 figure already illustrates access and participation. Another chart could

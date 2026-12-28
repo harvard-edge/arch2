@@ -28,7 +28,7 @@ ROOT = HERE.parents[2]
 sys.path.insert(0, str(ROOT))
 from book._python.plots import COLORS, apply_style, save_figure_bundle  # noqa: E402
 
-OUT = ROOT / "book/contents/chapters/10-evaluation/images/fig-errata-subsystem-shares"
+OUT = ROOT / "book/contents/chapters/08-evaluation/images/fig-errata-subsystem-shares"
 NONE = "None of these"
 MODELS = (("labeler_a", "GPT-6.2 Sol labels", "o", COLORS["ink"], -0.17),
           ("labeler_b", "Claude Sonnet 5.6 labels", "s", "white", 0.17))

@@ -22,4 +22,8 @@ Refreshed 2026-11-02 against `data/claims/04-representations.yml`, the audit rec
 
 ## Benchmark comparison moved, 2026-12-24
 
-The passage moved to Chapter 9 (file `10-evaluation`). CLM-04-058 is now CLM-10-094; CLM-04-059 is now CLM-10-095; CLM-04-060 is now CLM-10-096; CLM-04-061 is now CLM-10-097; CLM-04-062 is now CLM-10-098; CLM-04-063 is now CLM-10-099; CLM-04-064 is now CLM-10-100; CLM-04-065 is now CLM-10-101; CLM-04-068 is now CLM-10-102; CLM-04-070 is now CLM-10-103; CLM-04-072 is now CLM-10-104; CLM-04-082 is now CLM-10-105. IDs are not reused.
+The passage moved to Chapter 9 (file `08-evaluation`). CLM-04-058 is now CLM-10-094; CLM-04-059 is now CLM-10-095; CLM-04-060 is now CLM-10-096; CLM-04-061 is now CLM-10-097; CLM-04-062 is now CLM-10-098; CLM-04-063 is now CLM-10-099; CLM-04-064 is now CLM-10-100; CLM-04-065 is now CLM-10-101; CLM-04-068 is now CLM-10-102; CLM-04-070 is now CLM-10-103; CLM-04-072 is now CLM-10-104; CLM-04-082 is now CLM-10-105. IDs are not reused.
+
+## Retired or moved in the 2026-12-28 citation pass
+
+- **CLM-04-033, retired.** The TAPE and MoleculeNet sentences left the chapter. IDs are not reused.

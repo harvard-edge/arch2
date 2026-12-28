@@ -1,14 +1,14 @@
 # Spec 10: H100 matched-workload floor and U-Net interval
 
 ## Claim
-`book/contents/chapters/09-patterns/09-patterns.qmd:325`: "Between MLPerf Training v2.1 (November 2022) and v3.0 (June 2023), NVIDIA's submissions with eight H100-SXM5-80GB GPUs match on six workloads, comparing preview result 2.1-2091 with available results 3.0-2064 (BERT, RNN-T, Mask R-CNN, and RetinaNet) and 3.0-2062 (ResNet-50 and 3D U-Net). [...] Time-to-train ratios range from [VALUE]$\times$ for [VALUE] to [VALUE]$\times$ for [VALUE] [...]"
+`book/contents/chapters/09-transfer/09-transfer.qmd:325`: "Between MLPerf Training v2.1 (November 2022) and v3.0 (June 2023), NVIDIA's submissions with eight H100-SXM5-80GB GPUs match on six workloads, comparing preview result 2.1-2091 with available results 3.0-2064 (BERT, RNN-T, Mask R-CNN, and RetinaNet) and 3.0-2062 (ResNet-50 and 3D U-Net). [...] Time-to-train ratios range from [VALUE]$\times$ for [VALUE] to [VALUE]$\times$ for [VALUE] [...]"
 
-`book/contents/chapters/09-patterns/09-patterns.qmd:327` (caption): "Points divide MLPerf Training v2.1 preview times by v3.0 available times on eight H100-SXM5-80GB GPUs, and lines give 95% bootstrap intervals over runs within these submissions [...] The 3D U-Net interval [VALUE]. The ResNet-50 point excludes a scaling factor in its published v2.1 time."
+`book/contents/chapters/09-transfer/09-transfer.qmd:327` (caption): "Points divide MLPerf Training v2.1 preview times by v3.0 available times on eight H100-SXM5-80GB GPUs, and lines give 95% bootstrap intervals over runs within these submissions [...] The 3D U-Net interval [VALUE]. The ResNet-50 point excludes a scaling factor in its published v2.1 time."
 
-`book/contents/chapters/09-patterns/09-patterns.qmd:333`: "The [VALUE]$\times$ ratio therefore has an interval of [VALUE]$\times$ to [VALUE]$\times$ [...] a [VALUE]$\times$ gain in time per epoch ([VALUE]$\times$ to [VALUE]$\times$). [...] The published v2.1 ResNet-50 time includes a [VALUE] scaling factor under MLPerf's convergence rules, and the v3.0 time includes none, so the figure divides unscaled times and reports [VALUE]$\times$ where the published minutes give [VALUE]$\times$."
+`book/contents/chapters/09-transfer/09-transfer.qmd:333`: "The [VALUE]$\times$ ratio therefore has an interval of [VALUE]$\times$ to [VALUE]$\times$ [...] a [VALUE]$\times$ gain in time per epoch ([VALUE]$\times$ to [VALUE]$\times$). [...] The published v2.1 ResNet-50 time includes a [VALUE] scaling factor under MLPerf's convergence rules, and the v3.0 time includes none, so the figure divides unscaled times and reports [VALUE]$\times$ where the published minutes give [VALUE]$\times$."
 
 ## Raw inputs
-Directory `book/contents/chapters/09-patterns/data/`.
+Directory `book/contents/chapters/09-transfer/data/`.
 - `mlperf-h100-runs.csv`. Skip `#` lines. Fields used: `round,result_id,workload,time_min,status,eval_count,last_eval_position,position_key`. The raw MLLOG files are not retained; each row's `repo,commit,git_blob_sha,log_sha256` allows a refetch from GitHub. Prefer refetching and re-extracting `run_stop - run_start`. If that fails, use this table and say so.
 - `mlperf-h100-sources/results-v2.1-sheet.csv`, `results-v3.0-sheet.csv`: published minutes. Two header rows; the v3.0 sheet has an extra LLM column, so map columns by name.
 - `mlperf-h100-sources/v2.1-resnet-scaling.json`: `scaling_factor`.

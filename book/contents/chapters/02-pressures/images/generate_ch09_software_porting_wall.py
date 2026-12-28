@@ -4,6 +4,15 @@ Inputs are written by measure_software_porting_wall.py (the retained harness, wh
 of this figure's evidence; bucket definitions live there). Tick labels show each tag and the year of its tagged commit.
 Triton is shown as the sum of the selected source trees: directory reorganizations,
 vendored headers, and tests prevent an equivalent shared-versus-backend comparison.
+
+Every count covers the tracked files with the extensions listed in the harness (.h, .hpp, .cuh,
+.cu, .cpp, .cc, .c, .inl, .py, .td), so the CUTLASS panel is about source files under include/
+and not about headers alone. The first asm volatile count is 51 on an axis that ends at 5,000,
+and its marker is drawn whole across the axis line.
+
+The canvas is the printed text width (126 mm), so font sizes are printed sizes.
+
+Usage: python3 generate_ch09_software_porting_wall.py [OUT_DIR]   (default: this folder)
 """
 
 import csv
@@ -17,7 +26,10 @@ repo_root = Path(__file__).resolve().parents[5]
 if str(repo_root) not in sys.path:
     sys.path.insert(0, str(repo_root))
 
-from book._python.plots import COLORS, FONT_SIZES, apply_style, save_figure_bundle
+from book._python.plots import COLORS, apply_style, save_figure_bundle
+
+TEXT_WIDTH_IN = 126 / 25.4
+TITLE, LABEL, TICK = 7.6, 7.2, 7.1  # points, at the printed width
 
 
 def load(name):
@@ -32,7 +44,7 @@ def ticks(rows):
     ]
 
 
-def stacked(ax, rows, series, title):
+def stacked(ax, rows, series, title, headroom=1.6):
     x = np.arange(len(rows))
     bottom = np.zeros(len(rows))
     for key, label, color, hatch in series:
@@ -52,9 +64,10 @@ def stacked(ax, rows, series, title):
         bottom += vals
     ax.set_xticks(x)
     ax.set_xticklabels(ticks(rows))
-    ax.set_ylabel("Source lines (thousands)")
-    ax.set_title(title, loc="left", pad=6)
-    ax.set_ylim(0, bottom.max() * 1.55)
+    ax.set_ylabel("Lines (thousands)", fontsize=LABEL)
+    ax.set_title(title, loc="left", pad=6, fontsize=TITLE)
+    ax.tick_params(labelsize=TICK)
+    ax.set_ylim(0, bottom.max() * headroom)
     ax.grid(axis="y", color=COLORS["grid"], linewidth=0.55, zorder=0)
     return x
 
@@ -66,20 +79,18 @@ def generate_figure(out_dir: Path) -> None:
         load("chapter9-triton-narrow-waist.csv"),
         load("chapter9-vllm-kernel-fragmentation.csv"),
     )
-    # Stack the panels at approximately the book's native column width so their
-    # labels remain readable when the complete figure is placed at 4.8 inches.
-    fig, (a1, a2, a3) = plt.subplots(3, 1, figsize=(5.0, 4.9))
-    fig.subplots_adjust(left=0.15, right=0.84, top=0.955, bottom=0.075, hspace=0.55)
+    fig, (a1, a2, a3) = plt.subplots(3, 1, figsize=(TEXT_WIDTH_IN, 4.75))
+    fig.subplots_adjust(left=0.105, right=0.885, top=0.96, bottom=0.072, hspace=0.64)
 
     x = stacked(
         a1,
         cut,
         [
-            ("shared_loc", "Other include/ headers", COLORS["row"], None),
+            ("shared_loc", "Other files under include/", COLORS["row"], None),
             ("warp_tb_loc", "Warp/threadblock GEMM", COLORS["workload_tint"], "///"),
             ("arch_loc", "Architecture-specific", COLORS["green"], None),
         ],
-        "(a) CUTLASS headers",
+        "(a) CUTLASS source files under include/",
     )
     tw = a1.twinx()
     tw.spines["right"].set_visible(True)
@@ -90,20 +101,21 @@ def generate_figure(out_dir: Path) -> None:
         [int(r["inline_ptx_asm_volatile"]) for r in cut],
         color=COLORS["red"],
         marker="o",
-        markersize=3.5,
+        markersize=3.2,
         linewidth=1.4,
-        label="Inline asm (right)",
+        label="asm volatile (right axis)",
         zorder=5,
+        clip_on=False,
     )
     tw.set_ylim(0, 5000)
     tw.set_ylabel(
         "asm volatile occurrences",
-        fontsize=FONT_SIZES["label"],
+        fontsize=LABEL,
         color=COLORS["constraints_ink"],
         labelpad=4,
     )
     tw.tick_params(
-        axis="y", labelsize=FONT_SIZES["tick"], labelcolor=COLORS["constraints_ink"]
+        axis="y", labelsize=TICK, labelcolor=COLORS["constraints_ink"]
     )
     h1, l1 = a1.get_legend_handles_labels()
     h2, l2 = tw.get_legend_handles_labels()
@@ -111,8 +123,8 @@ def generate_figure(out_dir: Path) -> None:
         h1 + h2,
         l1 + l2,
         loc="upper left",
-        fontsize=FONT_SIZES["legend"],
-        frameon=False,
+        fontsize=TICK,
+        frameon=True, facecolor="white", edgecolor="none", framealpha=1.0, borderpad=0.15,
         ncol=2,
         columnspacing=0.9,
         handlelength=1.5,
@@ -144,13 +156,13 @@ def generate_figure(out_dir: Path) -> None:
         ],
         "(b) Triton source-tree footprint",
     )
-    a2.legend(loc="upper left", fontsize=FONT_SIZES["legend"], frameon=False)
+    a2.legend(loc="upper left", fontsize=TICK, frameon=True, facecolor="white", edgecolor="none", framealpha=1.0, borderpad=0.15)
     a2.text(
         0.03,
         0.78,
         "Includes vendored headers,\nexamples, and tests",
         transform=a2.transAxes,
-        fontsize=FONT_SIZES["annotation"],
+        fontsize=TICK,
         va="top",
         color=COLORS["muted"],
         bbox=dict(
@@ -172,18 +184,18 @@ def generate_figure(out_dir: Path) -> None:
     )
     a3.legend(
         loc="upper left",
-        fontsize=FONT_SIZES["legend"],
-        frameon=False,
+        fontsize=TICK,
+        frameon=True, facecolor="white", edgecolor="none", framealpha=1.0, borderpad=0.15,
         ncol=2,
         columnspacing=1.0,
         handlelength=1.5,
         handletextpad=0.4,
     )
 
-    save_figure_bundle(fig, out_dir / "fig-ch09-software-porting-wall")
+    save_figure_bundle(fig, out_dir / "fig-ch09-software-porting-wall", bbox_inches=None)
     plt.close(fig)
-    print("Generated fig-ch09-software-porting-wall")
+    print("releases drawn", len(cut), len(tri), len(vll), "asm markers", len(cut))
 
 
 if __name__ == "__main__":
-    generate_figure(Path(__file__).resolve().parent)
+    generate_figure(Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parent))

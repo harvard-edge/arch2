@@ -214,6 +214,9 @@ def main() -> int:
             ha="left",
             fontsize=7.0,
             color=COLORS["ink"],
+            # White backing, so the vertical grid lines do not cross the label.
+            bbox={"facecolor": "white", "edgecolor": "none", "pad": 0.8},
+            zorder=5,
         )
     ax2.axhline(1.5, color=COLORS["grid"], linewidth=0.9)
     ax2.set_yticks(y)

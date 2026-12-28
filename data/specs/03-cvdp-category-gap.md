@@ -1,16 +1,16 @@
 # Spec 03: CVDP category gap
 
 ## Claim
-`book/contents/chapters/10-evaluation/10-evaluation.qmd:439`: "Across eight models, turning a specification into RTL reaches [VALUE] to [VALUE]% `pass@1`, whereas generating testbench checkers reaches only [VALUE] to [VALUE]% (@fig-ch10-cvdp-category-gap)."
+`book/contents/chapters/08-evaluation/08-evaluation.qmd:439`: "Across eight models, turning a specification into RTL reaches [VALUE] to [VALUE]% `pass@1`, whereas generating testbench checkers reaches only [VALUE] to [VALUE]% (@fig-ch10-cvdp-category-gap)."
 
-`book/contents/chapters/10-evaluation/10-evaluation.qmd:441`: "**Benchmark pass rates differ widely by task, and [VALUE] sits lowest.** Non-agentic CVDP code-generation `pass@1` by task category, five samples per problem, for eight models. Diamonds mark the model with the best aggregate score, purple for RTL tasks and green for verification tasks; $n$ is the number of problems."
+`book/contents/chapters/08-evaluation/08-evaluation.qmd:441`: "**Benchmark pass rates differ widely by task, and [VALUE] sits lowest.** Non-agentic CVDP code-generation `pass@1` by task category, five samples per problem, for eight models. Diamonds mark the model with the best aggregate score, purple for RTL tasks and green for verification tasks; $n$ is the number of problems."
 
-`book/contents/chapters/10-evaluation/10-evaluation.qmd:421`: "[...] the models its authors evaluated reached no more than [VALUE]% aggregate `pass@1` on code generation [@PinckneyEtAl2025CVDP]."
+`book/contents/chapters/08-evaluation/08-evaluation.qmd:421`: "[...] the models its authors evaluated reached no more than [VALUE]% aggregate `pass@1` on code generation [@PinckneyEtAl2025CVDP]."
 
 ## Raw inputs
-- `book/contents/chapters/10-evaluation/data/fig-ch10-cvdp-category-gap/chapter10-cvdp-category-pass1.csv`. Skip lines starting with `#`. Columns: `category_id,category_name,category_group,model,pass_at_1_pct,n_problems,source_table`. This file is the transcription of the paper's Tables 1 and 2 and the rawest retained record.
+- `book/contents/chapters/08-evaluation/data/fig-ch10-cvdp-category-gap/chapter10-cvdp-category-pass1.csv`. Skip lines starting with `#`. Columns: `category_id,category_name,category_group,model,pass_at_1_pct,n_problems,source_table`. This file is the transcription of the paper's Tables 1 and 2 and the rawest retained record.
 - Source, not retained: `https://arxiv.org/abs/2506.14074v1`. If it can be fetched, compare the cells; report any difference separately.
-- Do not use `book/contents/chapters/10-evaluation/data/fig-ch10-cvdp-category-gap/generate_cvdp_ch10.py` or the figure.
+- Do not use `book/contents/chapters/08-evaluation/data/fig-ch10-cvdp-category-gap/generate_cvdp_ch10.py` or the figure.
 
 ## Definitions
 - Category rows: `category_id != overall`. There is one row per model and category.

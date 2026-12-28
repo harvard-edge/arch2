@@ -14,7 +14,7 @@ this figure, which makes it useful rather than necessary.
 
 ## Placement and surrounding revision
 
-Use [Version Dependencies and Interface Contracts](../../../book/contents/chapters/09-patterns/09-patterns.qmd#sec-version-dependencies-contracts),
+Use [Version Dependencies and Interface Contracts](../../../book/contents/chapters/09-transfer/09-transfer.qmd#sec-version-dependencies-contracts),
 after the paragraph ending “rather than assuming an isolated binary recreates
 the earlier system” (currently line 307), before the existing MLPerf H100
 discussion. Keep that existing figure; it measures performance changes and

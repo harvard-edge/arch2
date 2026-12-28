@@ -318,14 +318,65 @@ def test_chapter_metadata_requires_abstract_and_keywords(tmp_path: Path) -> None
     ]
 
 
-def test_chapter_reference_lists_are_required(tmp_path: Path) -> None:
-    with_refs = _chapter(tmp_path, "# Chapter\n\n## References\n\n::: {#refs}\n:::\n")
-    assert arch2_cli.chapter_reference_list_findings([with_refs]) == []
+def _outlined_pdf(path: Path, outline: dict[str, list[str]]) -> Path:
+    """Write a one-page PDF whose bookmarks are the given chapters and sections."""
+    from pypdf import PdfWriter
 
-    without = _write(tmp_path / "chapters" / "04-x" / "04-x.qmd", "# Chapter\n")
-    assert _codes(arch2_cli.chapter_reference_list_findings([without])) == [
-        "delivery-chapter-references"
-    ]
+    writer = PdfWriter()
+    writer.add_blank_page(width=200, height=200)
+    for chapter, sections in outline.items():
+        parent = writer.add_outline_item(chapter, 0)
+        for section in sections:
+            writer.add_outline_item(section, 0, parent=parent)
+    with path.open("wb") as handle:
+        writer.write(handle)
+    return path
+
+
+def test_chapter_reference_lists_are_required(tmp_path: Path) -> None:
+    chapters = tmp_path / "chapters"
+    first = _write(
+        chapters / "03-a" / "03-a.qmd",
+        "# The Team's Loop {#sec-a}\n\nSee [@Key2020].\n",
+    )
+    second = _write(chapters / "04-b" / "04-b.qmd", "# Data\n\nSee @Key2020.\n")
+    uncited = _write(chapters / "05-c" / "05-c.qmd", "# Uncited\n\nSee @sec-a.\n")
+    paths = [first, second, uncited]
+
+    # The PDF sets a curly apostrophe where the source has a straight one.
+    complete = _outlined_pdf(
+        tmp_path / "complete.pdf",
+        {
+            "The Team\u2019s Loop": ["Summary", "References"],
+            "Data": ["References"],
+            "Uncited": ["Summary"],
+        },
+    )
+    assert arch2_cli.chapter_reference_list_findings(complete, paths) == []
+
+    # One chapter lost its list. The next chapter's list must not cover for it.
+    partial = _outlined_pdf(
+        tmp_path / "partial.pdf",
+        {"The Team\u2019s Loop": ["Summary"], "Data": ["References"], "Uncited": []},
+    )
+    findings = arch2_cli.chapter_reference_list_findings(partial, paths)
+    assert _codes(findings) == ["delivery-chapter-references"]
+    assert findings[0].message.endswith(": 03-a")
+
+    # One list at the back of the book does not count.
+    single = _outlined_pdf(
+        tmp_path / "single.pdf",
+        {"The Team\u2019s Loop": [], "Data": [], "Uncited": [], "References": []},
+    )
+    assert "03-a, 04-b" in (
+        arch2_cli.chapter_reference_list_findings(single, paths)[0].message
+    )
+
+
+def test_chapter_reference_lists_need_a_built_pdf(tmp_path: Path) -> None:
+    assert _codes(
+        arch2_cli.chapter_reference_list_findings(tmp_path / "missing.pdf", [])
+    ) == ["delivery-chapter-references"]
 
 
 def test_permissions_ledger_blocks_uncleared_material(tmp_path: Path) -> None:

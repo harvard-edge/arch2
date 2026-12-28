@@ -79,7 +79,7 @@ def main():
         "(d) AMD Family 1Ah 00h–0Fh (Turin-associated) | retained document: July 2025",
     ]
     apply_style()
-    fig, axes = plt.subplots(4, 1, figsize=(6.8, 5.8), sharex=True, sharey=True)
+    fig, axes = plt.subplots(4, 1, figsize=(4.96, 4.9), sharex=True, sharey=True)
     for ax, family, title in zip(axes, families, titles):
         subset = [r for r in rows if r["family"] == family]
         first = min(r["year"] for r in subset)
@@ -103,6 +103,8 @@ def main():
                     ha="center",
                     va="bottom",
                     fontsize=FONT_SIZES["annotation"],
+                    bbox=dict(facecolor="white", edgecolor="none", pad=0.6),
+                    zorder=5,
                 )
         ax.set(
             title=title,
@@ -130,12 +132,12 @@ def main():
         ncol=2,
         frameon=False,
     )
-    fig.subplots_adjust(left=0.105, right=0.98, top=0.90, bottom=0.085, hspace=0.55)
+    fig.subplots_adjust(left=0.13, right=0.98, top=0.90, bottom=0.085, hspace=0.65)
     save_figure_bundle(fig, HERE / "figure")
     save_figure_bundle(
         fig,
         ROOT
-        / "book/contents/chapters/11-ownership/images/fig-ch11-errata-revision-history",
+        / "book/contents/chapters/10-ownership/images/fig-ch11-errata-revision-history",
     )
     plt.close(fig)
     (HERE / "summary.json").write_text(

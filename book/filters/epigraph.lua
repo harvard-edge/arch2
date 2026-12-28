@@ -28,19 +28,3 @@ function Div(el)
     return new_blocks
   end
 end
-
--- Pin chapter cover maps inline in LaTeX so Section X.1 stays on Page 2 with the map
--- and does not leak onto the chapter opener (Page 1).
-function Figure(el)
-  if FORMAT:match('latex') and el.identifier and el.identifier:match('cover%-map') then
-    el.attributes['fig-pos'] = 'H'
-    return el
-  end
-end
-
-function FloatRefTarget(el)
-  if FORMAT:match('latex') and el.identifier and el.identifier:match('cover%-map') then
-    el.attributes['fig-pos'] = 'H'
-    return el
-  end
-end

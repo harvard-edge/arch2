@@ -14,10 +14,11 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 HERE = Path(__file__).resolve().parent
+LABEL_PT = 7.3  # the figure is drawn at its printed width
 ROOT = HERE.parents[2]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(HERE.parent))
-from book._python.plots import COLORS, FONT_SIZES, apply_style, save_figure_bundle
+from book._python.plots import COLORS, apply_style, save_figure_bundle
 from evidence_bundle import record_build, verify_sources
 
 
@@ -96,8 +97,9 @@ def main():
     (HERE / "time_boundaries.json").write_text(json.dumps(boundaries, indent=2) + "\n")
 
     apply_style()
+    plt.rcParams.update({"axes.labelsize": LABEL_PT, "xtick.labelsize": LABEL_PT})
     fig, (ax, scope) = plt.subplots(
-        2, 1, figsize=(6.8, 4.7), gridspec_kw={"height_ratios": [2, 1.1]}
+        2, 1, figsize=(4.96, 4.0), gridspec_kw={"height_ratios": [2, 1.1]}
     )
     y = list(range(len(display)))
     ax.barh(
@@ -121,10 +123,11 @@ def main():
             i,
             f'{r["seconds"]:.2f}',
             va="center",
-            fontsize=FONT_SIZES["annotation"],
+            fontsize=LABEL_PT,
+            bbox={"facecolor": "white", "edgecolor": "none", "pad": 0.6},
         )
     ax.set_title(
-        f"(a) All {len(rows)} step intervals: {total:.1f} seconds", loc="left", pad=9
+        f"(a) All {len(rows)} step intervals: {total:.1f} seconds", loc="left", pad=6, fontsize=7.6
     )
     scope_labels = [
         f"Sum of {len(rows)} step intervals",
@@ -148,17 +151,22 @@ def main():
     scope_text = [f"{total:.1f}", f"{test_seconds:.0f}", f"{job_seconds:.0f}"]
     for i, value in enumerate(scope_values):
         scope.text(
-            value + 4, i, scope_text[i], va="center", fontsize=FONT_SIZES["annotation"]
+            value + 4,
+            i,
+            scope_text[i],
+            va="center",
+            fontsize=LABEL_PT,
+            bbox={"facecolor": "white", "edgecolor": "none", "pad": 0.6},
         )
     scope.set_title(
-        "(b) The enclosing job also includes setup and other CI work", loc="left", pad=9
+        "(b) The enclosing job also includes setup and other CI work", loc="left", pad=6, fontsize=7.6
     )
     for axis in (ax, scope):
         axis.grid(axis="x", color=COLORS["grid"], linewidth=0.5)
         axis.grid(axis="y", visible=False)
         axis.spines[["top", "right", "left"]].set_visible(False)
-        axis.tick_params(axis="y", length=0, pad=5, labelsize=FONT_SIZES["tick"])
-    fig.subplots_adjust(left=0.335, right=0.94, top=0.91, bottom=0.11, hspace=0.68)
+        axis.tick_params(axis="y", length=0, pad=4, labelsize=LABEL_PT)
+    fig.subplots_adjust(left=0.345, right=0.985, top=0.94, bottom=0.10, hspace=0.62)
     save_figure_bundle(fig, HERE / "figure")
     save_figure_bundle(
         fig,

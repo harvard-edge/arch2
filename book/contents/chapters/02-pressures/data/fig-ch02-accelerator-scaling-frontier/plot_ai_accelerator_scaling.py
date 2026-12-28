@@ -62,7 +62,7 @@ def main():
     axes[0].minorticks_off()
     axes[0].set_ylabel("Multiple of each series' V100 value (log scale)")
     axes[0].set_title("(a) Each series against its own V100 value", loc="left")
-    axes[0].legend(loc="upper left", fontsize=5.8, frameon=False)
+    axes[0].legend(loc="upper left", fontsize=6.6, frameon=True, facecolor="white", edgecolor="none", framealpha=1)
     width = 0.38
     for values, shift, color, name in [
         (non_tensor, -width / 2, COLORS["purple"], "Non-Tensor FP16"),
@@ -77,13 +77,14 @@ def main():
             label=name,
         )
         for index, value in points:
-            axes[1].text(index + shift, value + 8, f"{value:.0f}", ha="center", fontsize=6.5)
+            axes[1].text(index + shift, value + 8, f"{value:.0f}", ha="center", fontsize=6.6)
     axes[1].set_ylim(0, 350)
     axes[1].set_ylabel("FP16 FLOP per HBM byte")
-    axes[1].set_title("(b) Required reuse at peak, by row", loc="left")
-    axes[1].legend(loc="upper left", fontsize=5.8, frameon=False)
+    axes[1].set_title("(b) Operational intensity needed at peak", loc="left")
+    axes[1].legend(loc="upper left", fontsize=6.6, frameon=True, facecolor="white", edgecolor="none", framealpha=1)
     for axis in axes:
         axis.set_xticks(range(len(chips)), labels)
+        axis.tick_params(labelsize=6.6)
         axis.grid(axis="y", color=COLORS["grid"], linewidth=0.5)
         axis.set_axisbelow(True)
         axis.spines[["top", "right"]].set_visible(False)

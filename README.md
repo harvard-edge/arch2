@@ -1,6 +1,6 @@
 # Architecture 2.0
 
-*Principles of AI-Native System and Chip Design*
+*Principles of AI-Native Chip and System Design*
 
 <p align="center">
   <a href="https://arch2.mlsysbook.ai"><b>Website</b></a> ·

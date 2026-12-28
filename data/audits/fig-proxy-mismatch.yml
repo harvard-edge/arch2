@@ -1,42 +1,191 @@
 figure: fig-proxy-mismatch
-producer: claude session 1a5e28de (current caption and alt text); data and generator as recorded in data/datasets/provenance.yml
-auditor: codex-caption-r9a 2026-12-23
-audited_on: '2026-12-23'
+producer: "chapter 7 editor session, 2026-12-26"
+auditor: "codex-gpt-6.2-sol fresh session 2026-12-26 (third)"
+audited_on: "2026-12-26"
 inputs:
-  caption: 3f66a7ed4ce8b5d79f4b2d79c5ff804e6969d2f2ee7430db2733b116e40efe07
+  caption: ce1161bab479bf7b8c5d9ff943f88ae0f0687f314e2c87b2d5569828d0ec0000
   data/studies/ai_systolic_array_study/recorded/reference/study_results.json: dbd9a1a1fb73c7d1a54ea5bcd923e3b752f2c5294e98650da98c2a9e68cbb3cd
-source_check: Modeled on the constructed xr_slice_gemm.csv workload. Compared recorded/reference/runs/*/scalesim-results/*
-  COMPUTE_REPORT and DETAILED_ACCESS_REPORT layer rows with study_results.json, the model response, frozen
-  heuristic and scale.cfg. Both arms include 16x64. The protocol omits the write comparison and the recorded
-  decision uses cycles and utilization. Execution provenance logs twelve evaluations with zero failures
-  in 19.05 seconds, plausible for these small layers given the successful local replay.
+source_check: >-
+  I ran python3 data/validate_evidence_audit.py --hashes fig-proxy-mismatch
+  and independently hashed the caption block including alt text. Under
+  data/studies/ai_systolic_array_study/recorded/reference I checked all
+  75 manifest entries for size and SHA-256. I read the scale.cfg and
+  topology.csv inputs and summed the raw COMPUTE_REPORT.csv and
+  DETAILED_ACCESS_REPORT.csv columns under
+  runs/<candidate>/scalesim-results/<candidate>/ for all 12 evaluations.
+  For model_baseline_32x32 and ai_wide_16x64 the longest and shortest
+  layers took 7,103 and 3,023 cycles each. The corresponding SRAM OFMAP
+  writes were 131,072 and 24,576 for the baseline and 262,144 and 49,152
+  for the wide array. The middle layer contributed 3,791 cycles and
+  49,152 versus 98,304 writes. The full reports, including bandwidth and
+  access timings, reproduced byte for byte from the simulator. These are
+  modeled outputs on constructed inputs.
 rerun:
-  command: In scratch copy of data/studies/ai_systolic_array_study run python3 replay.py verify and Python
-    3.11 replay.py replay --output <new external directory> with requirements.txt. Extract the fig-proxy-mismatch
-    Python cell from 07-feedback.qmd and run with book on PYTHONPATH and Agg.
-  result: Verified 75 file hashes and matched all twelve SCALE-Sim 3.0.0 replays. Independent layer sums
-    and unweighted mean utilization give 13,917 cycles, 41.1960052 percent and score 33,782.40 for both.
-    DRAM writes 204,863 and 409,726 give exactly 2x. Inspected rendered axes, blue baseline, red shared
-    candidate and three orange squares. Caption and alt text match.
-negative_control: Added one modeled write to each wide entry in scratch memory. The plotted X moved to
-  (13917, 409727).
-limits: The retained prompt hash differs from the pre-call record. Neither prompt identity nor when the
-  authors first noticed the effect can be established independently. Treat the observation as exploratory.
-  Zero reported stalls at 64 words per cycle do not establish physical traffic, contention, timing or
-  energy.
-verdict: PASS
+  command: |
+    S=/Users/VJ/GitHub/Arch2-original-dec26/data/studies/ai_systolic_array_study
+    F=/Users/VJ/GitHub/Arch2-original-dec26/book/contents/chapters/07-feedback/data/fig-proxy-mismatch
+    P=/private/tmp/claude-501/s/876807754225/scratchpad/aud-r9a.oV9s/env/bin/python
+    export PYTHONDONTWRITEBYTECODE=1 TMPDIR="$PWD" MPLCONFIGDIR="$PWD/mpl" MPLBACKEND=Agg
+    "$P" -c 'import importlib.metadata as m; print(m.version("scalesim"))'
+    time "$P" "$S/replay.py" replay --output "$PWD/replay"
+    "$P" "$F/dram_requests_rerun.py" "$S" "$PWD" > footnote.txt
+    PYTHONPATH=/Users/VJ/GitHub/Arch2-original-dec26/book python3 - <<'PY'
+    import csv, math as _math7, json as _json7
+    from pathlib import Path
+    import _python.plots as _ap7
+    _root7 = Path(_ap7.__file__).resolve().parents[2]
+    def _rows7(path):
+        with (_root7 / path).open() as f:
+            return list(csv.DictReader(f))
+    q = (_root7 / "book/contents/chapters/07-feedback/07-feedback.qmd").read_text()
+    for tag in ("# Inline values for the systolic-array study", "#| label: fig-proxy-mismatch"):
+        start = q.index(tag)
+        exec(q[:start].rpartition("```{python}")[2] + q[start:].partition("```")[0])
+    print({k:v for k,v in list(globals().items()) if k.startswith("sa_")})
+    print([line.get_xydata().tolist() for line in ax.lines])
+    fig.savefig("figure.png", bbox_inches="tight")
+    fig.savefig("full.png")
+    PY
+  result: >-
+    Python 3.11.15 with SCALE-Sim 3.0.0, NumPy 1.26.4 and pandas 3.0.6
+    matched all 12 runs in 11.046 seconds. All 36 replay CSV hashes
+    matched. The footnote script reproduced every output line after the
+    two editorial header lines. Restoring those headers gave the recorded
+    SHA-256 d50dc9be5b7ede384bb7056b82c863099c9ec4fa45ded644ec913f50d07a0b2b.
+    Both extracted cells ran. I inspected the full and cropped PNGs.
+    The baseline circle and wide-array cross aligned with the dashed line
+    at 13,917 cycles, at 204,800 and 409,600 writes respectively. Both
+    axes and labels were legible, with no clipping or overlap.
 attempts:
-- attack: Substituted inclusive cycles and found 17,371 versus 17,500. Both descriptions correctly exclude
-    prefetch.
-  outcome: survived
-- attack: Checked deduplication against both arms. Repeats agree and all distinct proposal shapes appear,
-    including 8x128 at 819,389 writes, 32x16 at 25,277 cycles and 64x16 at 17,757 cycles and 102,400 writes.
-    Separate probes are outside the comparison.
-  outcome: survived
-- attack: Tested broader dominance. Wide SRAM reads fall from 286,720 to 184,320, DRAM reads stay at 129,024
-    and combined accesses rise from 825,407 to 1,132,670. Dominance is explicitly confined to the plotted
-    axes.
-  outcome: survived
-- attack: Recomputed row passes times layer outputs across shapes. Baseline and wide SRAM writes are 204,800
-    and 409,600 for 32,768 distinct outputs. Modeled DRAM counts track within 0.1 percent.
-  outcome: survived
+  - kind: result
+    outcome: survived
+    attack: >-
+      Test for reversed labels, an omitted layer or a substituted metric.
+      I matched the candidate IDs to the actual array dimensions and the
+      recorded proposal. Sums of Total Cycles and SRAM OFMAP Writes
+      reproduced both plotted coordinates, the caption, the alt text and
+      the inline values. The write ratio was exactly 2. The baseline
+      Pareto-dominates the wide shape on these two quantities.
+  - kind: result
+    outcome: survived
+    attack: >-
+      Rebuild the score independently using each layer's M times N times K
+      divided by processing elements times cycles. The unweighted mean
+      was 41.19600520040472 percent for both and the score was
+      33,782.40179429649 for each. The separate Compute Util column
+      averaged 34.9458 and 30.2676 percent. The tie holds for the plan's
+      Overall Util metric. Including prefetch gave 17,371 and 17,500
+      cycles, a 0.742617 percent increase, which rounds to 0.7 percent
+      and falls within the stated 1 percent tolerance.
+  - kind: result
+    outcome: survived
+    attack: >-
+      Look for a suppressed winner or a favorable subset. I recomputed
+      both arms and all four probes. The two arms each included the same
+      tied pair. The remaining original-workload shapes scored 54,985.25
+      for 64x16, 55,629.61 for 32x16 and 65,327.45 for 8x128. None
+      reached the required score of 33,444.58 or lower. The record
+      recommends retaining 32x32 pending human confirmation. The
+      transposed probe still favored 16x64 by 7.57 percent, falsifying
+      the predicted reversal. The caption discloses the post-run choice
+      of writes and confines dominance to the pair.
+  - kind: result
+    outcome: survived
+    attack: >-
+      Test whether the tie and doubled writes follow from the mapping.
+      In scalesim/compute/systolic_compute_ws.py each column tile repeats
+      the output demand for every K fold. The three layers had 32, 24
+      and 24 pieces for each shape. Their spans were 222, 158 and 126
+      cycles, with one cycle subtracted per layer. The K-fold counts
+      were 8, 4, 6 versus 16, 8, 12. Each array had 32,768 final output
+      words across the layers. Counting all earlier rounds gave 172,032
+      and 376,832 intermediate writes, a majority in both cases.
+  - kind: result
+    outcome: survived
+    attack: >-
+      Challenge the footnote using the memory system's SRAM and DRAM
+      output traces directly. My first row-major order prediction failed.
+      I checked the simulator's column skew and independently ordered
+      addresses by row plus column, then column, within each fold.
+      Every address and repetition matched in all six layer traces.
+      Removing negative slots gave identical SRAM and DRAM sequences of
+      204,800 and 409,600 requests. The 64-slot traces had 3,201 and
+      6,402 rows. In scalesim/memory/write_buffer.py the counter
+      subtracts empty slots only on the last row of each drain. Each
+      affected layer had an earlier row with 63 empty slots and a final
+      row with one empty slot. The counter included 63 and 126 extra
+      slots across the respective arrays, giving 204,863 and 409,726.
+  - kind: result
+    outcome: survived
+    attack: >-
+      Test the bandwidth qualification. At 64 words per cycle all six
+      layers reported zero stalls. Changing only the three bandwidth
+      entries to 4 in scratch copies gave 0 and 27,502 stall cycles,
+      matching the note in CLM-07-056. The wide array then took 41,419
+      cycles. The chapter confines its zero-stall claim to the study
+      setting.
+  - kind: result
+    outcome: survived
+    attack: >-
+      Check the evidence class and claim ledger. CLM-07-033, 034, 037,
+      039, 055, 056, 092, 093 and 094 all matched the chapter quotations
+      and their listed source hashes. The ledger and both figure
+      provenance entries classify the outputs as modeled. The prose
+      limits the inference to the simulator and explicitly qualifies
+      the timing of the plan.
+  - kind: record
+    outcome: survived
+    attack: >-
+      Check for cached outputs, silent defaults and implausible timing.
+      The plot reads both points from study_results.json. Replay used a
+      new directory and all reports matched. The historical 19.054-second
+      simulation and 13.673-second pinned replay are plausible alongside
+      this rerun. The logged model interval was 32.90 seconds. The two
+      short failed replays took 0.266 and 0.210 seconds, consistent with
+      the retained NumPy error on the repeat. Git commit f5516e52e
+      introduced the plan, proposal and results together under
+      labs/examples/ai_systolic_array_study about 6.57 hours after the
+      recorded finish.
+  - kind: record
+    outcome: broken
+    attack: >-
+      Check the original prompt pin. The retained context/model_prompt.md
+      and its first committed copy hash to
+      36e0167aa338c6b13087314b768e4f313a8b72ebce5d2c7b7bff5af968376971.
+      The protocol and recorded/model/provenance.json specify
+      ec12df200a134532942ce0120bbb5694bc657c0e13cf88654631db42aa76fbca.
+      The exact model input cannot be authenticated.
+  - kind: record
+    outcome: broken
+    attack: >-
+      Verify the failed-run receipts. runs.jsonl records three replay
+      attempts. The first failure and the pinned success share
+      runs/20261102T143956Z.log. The surviving file matches only the
+      success hash. The first failure's console output was overwritten.
+  - kind: record
+    outcome: broken
+    attack: >-
+      Check run completeness and transcripts. The protocol records a
+      rejected schema before the retained model call, but the study
+      contains no original rejection transcript or complete attempt
+      log for that interaction. The model folder contains the response
+      and provenance only. The historical simulation manifest lacks
+      the original runner code SHA, dirty flag, command and prior
+      registration commit. The December address reruns lack complete
+      per-run manifests and archived agent transcripts. The retained
+      footnote receipt covers the second rerun.
+negative_control: >-
+  I increased only ai_wide_16x64.metrics.sram_writes by one in a scratch
+  copy of study_results.json and pointed the unedited plotting cell at
+  that copy. The wide marker moved from 409,600 to 409,601. The baseline
+  stayed at 204,800 and both horizontal coordinates stayed at 13,917.
+limits: >-
+  The comparison covers two weight-stationary arrays on three constructed
+  GEMMs. Address traces establish modeled requests and repetitions.
+  Intermediate status follows from K-fold order. The traces contain
+  addresses rather than arithmetic values. The study cannot establish
+  physical traffic, contention, energy, chip timing or a general search
+  advantage. The historical model call and a submission PDF were outside
+  the simulator replay.
+result_verdict: PASS
+verdict: FAIL

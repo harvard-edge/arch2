@@ -3,7 +3,7 @@
 
 Reads errata_classified.csv (through audit_metrics.json, which is computed from
 it) and writes SVG, PDF, and PNG twins to
-book/contents/chapters/11-ownership/images/fig-errata-subsystem-shares.*
+book/contents/chapters/10-ownership/images/fig-errata-subsystem-shares.*
 
     python3 data/studies/01-silicon-errata-archaeology/plot_errata_subsystems.py
 
@@ -37,7 +37,7 @@ OUT = (
     / "book"
     / "contents"
     / "chapters"
-    / "11-ownership"
+    / "10-ownership"
     / "images"
     / "fig-errata-subsystem-shares"
 )

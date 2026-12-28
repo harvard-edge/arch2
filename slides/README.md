@@ -1,6 +1,6 @@
 # Architecture 2.0 Presentation System
 
-This directory contains the Beamer presentation decks and slide design system for *Architecture 2.0: Principles of AI-Native System and Chip Design*.
+This directory contains the Beamer presentation decks and slide design system for *Architecture 2.0: Principles of AI-Native Chip and System Design*.
 
 ## Quickstart
 

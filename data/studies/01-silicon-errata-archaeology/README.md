@@ -1,7 +1,7 @@
 # Published CPU Errata by Subsystem
 
 **Study ID:** `01-silicon-errata-archaeology`
-**Reference:** *Architecture 2.0: Principles of AI-Native System and Chip Design*, Chapter 11 (`fig-errata-subsystem-shares`)
+**Reference:** *Architecture 2.0: Principles of AI-Native Chip and System Design*, Chapter 11 (`fig-errata-subsystem-shares`)
 **Website:** [https://arch2.mlsysbook.ai](https://arch2.mlsysbook.ai)
 
 ---
@@ -106,7 +106,7 @@ replaced, or duplicated, in both the summary table and the detailed section.
 | Draw audit sample | [`audit_sample.py`](./audit_sample.py) | `audit_sample.csv` (labels added by the auditor) |
 | Audit metrics | [`audit_metrics.py`](./audit_metrics.py) with [`reporting_classes.yml`](./reporting_classes.yml) | `audit_metrics.json` |
 | Merge rule comparison | [`merge_rule_sensitivity.py`](./merge_rule_sensitivity.py), scoring through `audit_metrics.compute` | `merge_rule_sensitivity.json` |
-| Figure | [`plot_errata_subsystems.py`](./plot_errata_subsystems.py) | `book/contents/chapters/11-ownership/images/fig-errata-subsystem-shares.{svg,pdf,png}` |
+| Figure | [`plot_errata_subsystems.py`](./plot_errata_subsystems.py) | `book/contents/chapters/10-ownership/images/fig-errata-subsystem-shares.{svg,pdf,png}` |
 
 **Completeness checks, each fatal.** For every document the scraper compares the
 ids in the detailed errata section with the ids in the document's summary table
@@ -133,8 +133,7 @@ sample first appear together in commit 75cc61153, so the repository cannot show 
 statement, and implication in shuffled order without its rule label. The worksheet was
 written to the git-ignored `.cache/` and was not retained. No copy was found in any
 checkout, in git history, or in surviving local session history (searched 2026-11-02;
-Claude transcripts from that date have aged out and Codex holds no session for
-2026-09-29), so what the auditor actually saw cannot be shown. The auditor labeled each
+the session records for 2026-09-29 have aged out), so what the auditor actually saw cannot be shown. The auditor labeled each
 by reading that text, using the class descriptions in `classification_rules.yml`,
 and flagged errata whose defect is in an arithmetic, floating-point, or vector unit.
 Conventions the labels mostly follow: an erratum about the logic that observes or
@@ -427,7 +426,7 @@ merge test rests on one model's reading. See "The labels are a model-assisted re
 ```bibtex
 @book{reddi2026architecture2,
   author    = {Vijay Janapa Reddi},
-  title     = {Architecture 2.0: Principles of AI-Native System and Chip Design},
+  title     = {Architecture 2.0: Principles of AI-Native Chip and System Design},
   year      = {2026},
   url       = {https://arch2.mlsysbook.ai}
 }

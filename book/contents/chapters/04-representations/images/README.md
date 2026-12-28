@@ -15,9 +15,9 @@ Image-backed figures currently used by the chapter:
   path to uses of other signals, drawn by
   `data/studies/32-tree-path-new-files/plot.py` from that study's committed data.
 
-Moved to `10-evaluation` on 2026-12-24 with the benchmark comparison:
+Moved to `08-evaluation` on 2026-12-24 with the benchmark comparison:
 
-- `../../10-evaluation/images/fig-ch04-ast-complexity-cliff`
+- `../../08-evaluation/images/fig-ch04-ast-complexity-cliff`
 
 Moved to Chapter 5 with their owning method material:
 

@@ -25,3 +25,24 @@ The author reviewed the agent-made text corrections in commit ca61a1cc (publishe
 The IDs are not reused.
 
 - **CLM-A-018, retired.** The BOOM-Explorer and Ansor examples of differing objectives were deleted from Check 4.4.
+
+## Repairs after audit, 2026-12-26
+
+- **CLM-A-004, reworded.** The text compared run-to-run spread with the claimed margin. It now judges the uncertainty in the estimated difference.
+- **CLM-A-009, 011, 012, 014, 015, 016, 022.** Quotes refreshed to match the text. CLM-A-012 is now labeled assumed, because it is the author's reasoning.
+- **CLM-A-025 and CLM-A-026, added.** They cover the array study and the constructed pool of 10,000 designs. Neither has had an independent audit.
+
+## Repairs after the second audit, 2026-12-26
+
+- **Check 5.1, simulator runs, narrowed.** The worked finding said the archive keeps the software versions. The historical record has the Python and simulator versions but not those of NumPy or pandas. The replay instructions, written later, pin NumPy. The finding now supports readiness to replay only.
+- **CLM-A-025.** The check now cites the audit that counted DRAM requests, because the request traces were not retained.
+
+## Citation pass, 2026-12-27
+
+The IDs are not reused. No entry changed here has had an independent audit of its new wording.
+
+- **CLM-A-008, retired.** The cited paper did not support the whole statement. The sentence is now an instruction to the reviewer.
+- **CLM-A-014, retired.** The general statement on distribution shift gave way to CLM-A-030.
+- **CLM-A-005, 007, 009, 010, 015, 016, 017, 021, 023, 024.** Reworded to what each source supports.
+- **CLM-A-027, added.** The prompt-hash mismatch had no entry.
+- **CLM-A-028 to CLM-A-032, added.** They cover the new citations and the moved ones.

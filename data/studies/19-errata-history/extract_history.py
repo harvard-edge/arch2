@@ -293,7 +293,7 @@ def main():
     source_notes = [
         {
             "family": "Broadwell-EP",
-            "note": "Revision 003 explicitly says Added BDF86–BDF99, including BDF92; the final errata table omits BDF92 and the erratum detail on PDF p.33 labels it Removed due to inapplicability. The revision-history table has no dated removal row for BDF92, so a complete dated change replay cannot reconcile.",
+            "note": "Revision 003 explicitly says Added BDF86–BDF99, including BDF92; the final errata table (PDF p.12) lists BDF92 as Removed, study 13's inventory leaves it out, and the erratum detail on PDF p.33 labels it Removed due to inapplicability. The revision-history table has no dated removal row for BDF92, so a complete dated change replay cannot reconcile.",
         },
         {
             "family": "Broadwell-EP",

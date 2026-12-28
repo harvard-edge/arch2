@@ -19,7 +19,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-CHAPTERS = ROOT / "book" / "chapters"
+CHAPTERS = ROOT / "book" / "contents" / "chapters"
 BIB = ROOT / "book" / "references" / "references.bib"
 
 # Strip the constructs that are not prose the reader reads: fenced code,

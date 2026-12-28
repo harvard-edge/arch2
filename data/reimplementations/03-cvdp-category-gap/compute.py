@@ -18,7 +18,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-CSV_PATH = HERE / "inputs/book/contents/chapters/10-evaluation/data/fig-ch10-cvdp-category-gap/chapter10-cvdp-category-pass1.csv"
+CSV_PATH = HERE / "inputs/book/contents/chapters/08-evaluation/data/fig-ch10-cvdp-category-gap/chapter10-cvdp-category-pass1.csv"
 PDF_PATH = HERE / "src/paper.pdf"
 HTML_PATH = HERE / "src/paper.html"
 OUT = HERE / "result.json"

@@ -1,0 +1,1 @@
+module t; reg [7:0] a,b; wire [15:0] p; mult8 d(.a(a),.b(b),.p(p)); integer i,j,w; initial begin w=0; for(i=255;i>=0;i=i-1) for(j=0;j<256;j=j+1) begin a=i;b=j;#1 if(p!==i*j) w=w+1; end $display("W %0d",w); $finish; end endmodule

@@ -1,6 +1,6 @@
 # Manual shortcut review, 2026-11-02
 
-Reviewer: shortcut-review 2026-11-02. I wrote none of this code and read nothing under `.claude/_reviews`. The scanner's hits are in `shortcuts-reviewed.yml`. This file lists what the scanner has no pattern for, in the four areas named in the brief, plus items met along the way.
+Reviewer: shortcut-review 2026-11-02. I wrote none of this code. The scanner's hits are in `shortcuts-reviewed.yml`. This file lists what the scanner has no pattern for, in the four areas named in the brief, plus items met along the way.
 
 Status words: **open** needs a person, **low** is a small defect worth fixing, **held** means I tried to break it and could not.
 
@@ -72,7 +72,7 @@ The window sits inside the 4 to 5 range the same paragraph cites from Epoch, and
 | M24 | ratio statistic | One repository could drive the ratio. | Leave-one-out on the CSV. | held as disclosed. 3.36 without VerilogEval, 8.72 without RTLLM. The chapter prints repository medians and the 4.3x group ratio. |
 | M25 | `sensitivity_include_dirs.py:78` | Oversize files skip uncounted. | Read `sources.csv`. | held. 0 oversize files in any corpus. The script's hash matches its result JSON. Not rerun. |
 
-## Tiny Tapeout, `book/contents/chapters/12-ecosystem/data/`
+## Tiny Tapeout, `book/contents/chapters/11-ecosystem/data/`
 
 | ID | Where | What could go wrong | How tested | Result |
 | --- | --- | --- | --- | --- |
@@ -100,7 +100,7 @@ The scanner was not edited.
 
 ## Second review, 2026-11-02
 
-Reviewer: shortcut-review-second 2026-11-02. I wrote none of this code, did not do the first review, and read nothing under `.claude/_reviews`. Only this file and `shortcuts-reviewed.yml` were edited. Numbers are measured by my scratch reruns unless the evidence column names another record. The scan now reports 0 unreviewed hits and 0 open defects. That covers its patterns only. The findings below that stay open are not in its count.
+Reviewer: shortcut-review-second 2026-11-02. I wrote none of this code, did not do the first review,. Only this file and `shortcuts-reviewed.yml` were edited. Numbers are measured by my scratch reruns unless the evidence column names another record. The scan now reports 0 unreviewed hits and 0 open defects. That covers its patterns only. The findings below that stay open are not in its count.
 
 ### Closed
 

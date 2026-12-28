@@ -42,6 +42,9 @@ from cli.workspace import find_root, is_checkout, output_paths
 ROOT = find_root()
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+
+from cli.contract_template import lock_problems, template_problems  # noqa: E402
+
 BOOK_DIR = ROOT / "book"
 BUILD_DIR, BOOK_STEM = output_paths(BOOK_DIR)
 PDF_PATH = BUILD_DIR / f"{BOOK_STEM}.pdf"
@@ -83,7 +86,7 @@ DISCLOSURE_GATED_CONCEPTS = (
 app = typer.Typer(
     cls=Arch2Group,
     name="arch2",
-    help="Architecture 2.0: Principles of AI-Native System and Chip Design CLI.",
+    help="Architecture 2.0: Principles of AI-Native Chip and System Design CLI.",
     invoke_without_command=True,
     rich_markup_mode="rich",
 )
@@ -148,7 +151,7 @@ def print_arch2_welcome() -> None:
         f"{circuit_top}\n"
         f"{banner}\n"
         f"{circuit_bot}\n\n"
-        "  [bold white]ARCHITECTURE 2.0: PRINCIPLES OF AI-NATIVE SYSTEM AND CHIP DESIGN[/bold white]\n"
+        "  [bold white]ARCHITECTURE 2.0: PRINCIPLES OF AI-NATIVE CHIP AND SYSTEM DESIGN[/bold white]\n"
         "  [dim cyan]Harvard Edge Computing Lab[/dim cyan] [dim]•[/dim] [dim white]Vijay Janapa Reddi[/dim white]\n"
         "  [dim]Synthesis Lectures on Computer Architecture[/dim]"
     )
@@ -201,7 +204,7 @@ def main(
         help="Finding output format. Use json or ndjson for machine repair.",
     ),
 ) -> None:
-    """Architecture 2.0: Principles of AI-Native System and Chip Design CLI."""
+    """Architecture 2.0: Principles of AI-Native Chip and System Design CLI."""
     start_report(ctx, output_format)
     _suppression_cache.clear()
     if ctx.invoked_subcommand and not is_checkout(ROOT):
@@ -390,10 +393,12 @@ PDF_MAJOR_UNIT_LINE_RE = re.compile(
     r"^(?P<kind>Chapter|Appendix|Part|References)(?:\s+(?:[A-Z]|\d+|[IVXLC]+))?$",
     re.I,
 )
-LAYOUT_USABLE_TOP = 90.0
-LAYOUT_FOOTER_BAND = 120.0
-LAYOUT_MAIN_COLUMN_LEFT_RATIO = 0.20
-LAYOUT_MAIN_COLUMN_RIGHT_RATIO = 0.80
+# These match the 168 x 240 mm page in book/tex/page-layout.tex. The running head and
+# foot lie outside the band, and the 126 mm text block lies inside the column.
+LAYOUT_USABLE_TOP = 54.0
+LAYOUT_FOOTER_BAND = 52.0
+LAYOUT_MAIN_COLUMN_LEFT_RATIO = 0.10
+LAYOUT_MAIN_COLUMN_RIGHT_RATIO = 0.90
 LAYOUT_MIN_VECTOR_DIMENSION = 4.0
 LAYOUT_MIN_VECTOR_AREA = 64.0
 LAYOUT_MAJOR_UNIT_OPENING_LINES = 12
@@ -969,18 +974,48 @@ def table_findings(path: Path) -> list[Finding]:
     return findings
 
 
-def manuscript_source_lines(path: Path) -> Iterable[tuple[int, str]]:
+INLINE_HTML_COMMENT_RE = re.compile(r"<!--.*?-->")
+MULTILINE_HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
+
+
+def _iter_uncommented_source_lines(text: str) -> Iterator[tuple[int, str]]:
+    """Yield (1-based line number, text) skipping fenced code blocks and HTML comments.
+
+    Multiline ``<!-- ... -->`` blocks (such as CHAPTER CONTRACT and SECTION CONTRACT
+    headers) are masked out without shifting subsequent line numbers. Single-line
+    comments are stripped inline so surrounding prose remains visible.
+    """
     in_fence = False
-    for line_number_value, line in enumerate(
-        path.read_text(encoding="utf-8").splitlines(), start=1
-    ):
-        stripped = line.strip()
-        if stripped.startswith("```"):
+    in_comment = False
+    for line_number_value, raw_line in enumerate(text.splitlines(), start=1):
+        stripped = raw_line.strip()
+        if not in_comment and (
+            stripped.startswith("```") or stripped.startswith("~~~")
+        ):
             in_fence = not in_fence
             continue
         if in_fence:
             continue
+
+        line = raw_line
+        if in_comment:
+            close_idx = line.find("-->")
+            if close_idx < 0:
+                continue
+            line = line[close_idx + 3 :]
+            in_comment = False
+
+        line = INLINE_HTML_COMMENT_RE.sub("", line)
+        open_idx = line.find("<!--")
+        if open_idx >= 0:
+            line = line[:open_idx]
+            in_comment = True
+
         yield line_number_value, line
+
+
+def manuscript_source_lines(path: Path) -> Iterable[tuple[int, str]]:
+    yield from _iter_uncommented_source_lines(path.read_text(encoding="utf-8"))
 
 
 def structural_reference_findings(path: Path) -> list[Finding]:
@@ -2746,28 +2781,85 @@ def springer_chapter_metadata_findings(
     return findings
 
 
+def _outline_key(title: str) -> str:
+    """Reduce a heading to letters and digits, so source and PDF titles compare."""
+    return re.sub(r"[\W_]+", "", title).casefold()
+
+
+def pdf_chapters_with_references(pdf_path: Path) -> set[str]:
+    """Return the outline key of every PDF bookmark with a References entry directly below it."""
+    from pypdf import PdfReader
+
+    logging.getLogger("pypdf").setLevel(logging.ERROR)
+    found: set[str] = set()
+
+    def walk(entries: list[Any]) -> None:
+        parent = ""
+        for entry in entries:
+            if isinstance(entry, list):
+                walk(entry)
+                if any(
+                    not isinstance(child, list)
+                    and _outline_key(str(child.title)) == "references"
+                    for child in entry
+                ):
+                    found.add(parent)
+            else:
+                parent = _outline_key(str(entry.title))
+
+    walk(PdfReader(str(pdf_path)).outline)
+    return found
+
+
 def chapter_reference_list_findings(
-    chapters: list[Path] | None = None,
+    pdf_path: Path = PDF_PATH, chapters: list[Path] | None = None
 ) -> list[Finding]:
-    """Check that every chapter carries its own reference list, as Springer requires."""
-    chapter_paths = chapters if chapters is not None else _numbered_chapter_files()
-    missing = [
-        path.stem
-        for path in chapter_paths
-        if not re.search(
-            r"^:{3,}\s*\{#refs", path.read_text(encoding="utf-8"), re.MULTILINE
+    """Check that every chapter citing a work ends with its own reference list.
+
+    The PDF build prints the lists (tex/chapter-references.tex and
+    filters/pdf-front-matter.lua), so the rendered PDF is what gets checked: each
+    list is a "References" bookmark under its chapter. Appendices and front matter
+    count too. A chapter that cites nothing needs no list.
+    """
+    location = _relative(pdf_path)
+    if not pdf_path.exists():
+        return [
+            Finding(
+                "error",
+                "delivery-chapter-references",
+                location,
+                "cannot check the chapter reference lists until the PDF is built",
+            )
+        ]
+    paths = chapters if chapters is not None else book_ordered_qmd_files()
+    citing = {
+        occurrence.path
+        for occurrences in collect_citation_occurrences(paths).values()
+        for occurrence in occurrences
+    }
+    listed = pdf_chapters_with_references(pdf_path)
+    missing: list[str] = []
+    for path in paths:
+        if path not in citing:
+            continue
+        # index.qmd holds the preface heading and includes the preface text.
+        heading_source = BOOK_DIR / "index.qmd" if path == BOOK_PREFACE_SOURCE else path
+        title = next(
+            (title for _, level, title in _heading_lines(heading_source) if level == 1),
+            "",
         )
-    ]
+        if _outline_key(title) not in listed:
+            missing.append(path.stem)
     if not missing:
         return []
     return [
         Finding(
             "error",
             "delivery-chapter-references",
-            _relative(BOOK_DIR / "_quarto.yml"),
+            location,
             f"Springer requires a reference list at the end of each chapter; "
-            f"{len(missing)} of {len(chapter_paths)} chapters have none, so the delivery "
-            "build still needs a per-chapter bibliography transform",
+            f"{len(missing)} of {len(citing)} chapters that cite works have none: "
+            f"{', '.join(missing)}",
         )
     ]
 
@@ -3512,6 +3604,7 @@ UNRESOLVED_RENDERED_PATTERNS: tuple[tuple[str, re.Pattern[str], str], ...] = (
 
 
 def _visible_html_text(text: str) -> str:
+    text = MULTILINE_HTML_COMMENT_RE.sub(" ", text)
     text = re.sub(r"(?is)<(script|style)\b.*?</\1>", " ", text)
     text = re.sub(r"(?is)<(pre|code|samp|kbd)\b.*?</\1>", " ", text)
     text = re.sub(r"(?s)<[^>]+>", " ", text)
@@ -3614,6 +3707,7 @@ def html_unresolved_findings(html_root: Path = BUILD_DIR) -> list[Finding]:
         ]
     for page_path in html_files:
         page_text = page_path.read_text(encoding="utf-8", errors="replace")
+        page_text = MULTILINE_HTML_COMMENT_RE.sub(" ", page_text)
         findings.extend(
             _scan_rendered_text(
                 page_text,
@@ -6008,14 +6102,10 @@ def footnote_source_findings(paths: list[Path] | None = None) -> list[Finding]:
     term_head = re.compile(r"^\*\*[^*]+\*\*:(?:\s+\S.*)?$")
     findings: list[Finding] = []
     for path in targets:
-        in_fence = False
-        for lineno, line in enumerate(path.read_text().splitlines(), start=1):
+        for lineno, line in _iter_uncommented_source_lines(
+            path.read_text(encoding="utf-8")
+        ):
             stripped = line.lstrip()
-            if stripped.startswith("```") or stripped.startswith("~~~"):
-                in_fence = not in_fence
-                continue
-            if in_fence:
-                continue
             if inline_marker.search(line):
                 findings.append(
                     Finding(
@@ -6236,14 +6326,10 @@ def prose_style_findings(paths: list[Path] | None = None) -> list[Finding]:
     )
     findings: list[Finding] = []
     for path in targets:
-        in_fence = False
-        for lineno, line in enumerate(path.read_text().splitlines(), start=1):
+        for lineno, line in _iter_uncommented_source_lines(
+            path.read_text(encoding="utf-8")
+        ):
             stripped = line.lstrip()
-            if stripped.startswith("```") or stripped.startswith("~~~"):
-                in_fence = not in_fence
-                continue
-            if in_fence:
-                continue
             for match in redundant_xref_prefix.finditer(line):
                 findings.append(
                     Finding(
@@ -6397,6 +6483,15 @@ CMOS_ABBREVIATIONS: dict[str, tuple[str, bool, str, str, str, str, bool]] = {
         r"Model\ FLOPs\ Utilization",
         False,
     ),
+    "AR": (
+        "augmented reality",
+        False,
+        "an",
+        "hardware",
+        "A display technique that places computer-generated images over what the wearer sees.",
+        r"[Aa]ugmented[- ]reality",
+        True,  # a chapter 1 title uses it before the first sentence can define it
+    ),
     # Hardware Architecture & Microarchitecture
     "ABI": (
         "application binary interface",
@@ -6540,6 +6635,15 @@ CMOS_ABBREVIATIONS: dict[str, tuple[str, bool, str, str, str, str, bool]] = {
         "hardware",
         "The canonical linear algebra compute kernel forming the computational core of deep neural network acceleration.",
         r"general(?:ized)? matrix multiply|general matrix multiplication",
+        False,
+    ),
+    "GCD": (
+        "greatest common divisor",
+        False,
+        "a",
+        "hardware",
+        "The largest integer that divides two given integers exactly; a small circuit that computes it is a common test design for synthesis tools.",
+        r"greatest\ common\ divisor",
         False,
     ),
     "GPU": (
@@ -8059,11 +8163,11 @@ def abbreviations_findings(paths: list[Path] | None = None) -> list[Finding]:
 
     for path in targets:
         text = path.read_text(encoding="utf-8")
-        lines = text.splitlines()
+        uncommented_lines = list(_iter_uncommented_source_lines(text))
 
         # Step 1: Map all explicit definitions in the file
         definitions: dict[str, int] = {}
-        for lineno, line in enumerate(lines, start=1):
+        for lineno, line in uncommented_lines:
             for abbr, data in CMOS_ABBREVIATIONS.items():
                 canonical = data[0]
                 is_proper = data[1]
@@ -8098,15 +8202,11 @@ def abbreviations_findings(paths: list[Path] | None = None) -> list[Finding]:
                             )
 
         # Step 2: Check running prose occurrences
-        in_fence = False
         flagged_unexpanded: set[str] = set()
 
-        for lineno, line in enumerate(lines, start=1):
+        for lineno, line in uncommented_lines:
             stripped = line.lstrip()
-            if stripped.startswith("```") or stripped.startswith("~~~"):
-                in_fence = not in_fence
-                continue
-            if in_fence or stripped.startswith("<!--") or stripped.startswith(":::"):
+            if stripped.startswith(":::"):
                 continue
 
             # Strip non-prose elements (inline code, link/image URLs, cross-refs, citations, math)
@@ -8205,12 +8305,9 @@ def abbreviations_findings(paths: list[Path] | None = None) -> list[Finding]:
                         break
 
         # Step 3: Check for unregistered technical abbreviations expanded in prose
-        for lineno, line in enumerate(lines, start=1):
+        for lineno, line in uncommented_lines:
             stripped = line.lstrip()
-            if stripped.startswith("```") or stripped.startswith("~~~"):
-                in_fence = not in_fence
-                continue
-            if in_fence or stripped.startswith("<!--") or stripped.startswith(":::"):
+            if stripped.startswith(":::"):
                 continue
 
             for match in re.finditer(r"\(([A-Z0-9]{2,8})\)", line):
@@ -8404,6 +8501,7 @@ def _chapter_sections(path: Path) -> list[str]:
 
 def _chapter_word_count(path: Path) -> int:
     text = _strip_code_fences(path.read_text(encoding="utf-8"))
+    text = MULTILINE_HTML_COMMENT_RE.sub("", text)
     text = re.sub(r"\\abstract\*\{.*?\}", "", text, flags=re.DOTALL)
     text = re.sub(r"\{#[^}]+\}", "", text)
     return len(re.findall(r"[A-Za-z][A-Za-z0-9'-]*", text))
@@ -8481,8 +8579,8 @@ def _concept_occurrences(
     occurrences: list[tuple[Path, int, str]] = []
     pattern = re.compile(rf"\b{re.escape(concept)}\b", re.I)
     for path in paths:
-        for line_number_, line in enumerate(
-            path.read_text(encoding="utf-8").splitlines(), start=1
+        for line_number_, line in _iter_uncommented_source_lines(
+            path.read_text(encoding="utf-8")
         ):
             visible_line = QUARTO_REF_RE.sub("", line)
             visible_line = QUARTO_LABEL_RE.sub("", visible_line)
@@ -9694,6 +9792,449 @@ def validate_python() -> None:
 def validate_book_navbar() -> None:
     """Check that the book navbar include matches the shared navbar metadata."""
     run_book_navbar_check()
+
+
+CONTRACT_CHAPTER_FIELDS = ("Answer:", "Assumes:", "Argument:", "Leaves out:")
+CONTRACT_SECTION_FIELDS = ("Purpose:", "Establishes:", "Leaves out:")
+CONTRACT_QUESTION_FIELDS = {
+    "Question",
+    "Answer",
+    "Supplies",
+    "Reader can",
+    "Teaches",
+    "Builds",
+}
+CONTRACT_ABSTRACT_WORDS = 200
+CONTRACT_END_HEADINGS = {"Open Questions", "Summary"}
+CONTRACT_QUESTION_WORDS = 16
+CONTRACT_ANSWER_WORDS = 40
+CONTRACT_FIELD_RE = re.compile(r"^([A-Za-z][A-Za-z ]*):[ \t]*(.*)$", re.MULTILINE)
+CONTRACT_BLOCK_RE = re.compile(r"^\s*<!--#\s*(CHAPTER|SECTION|SUBSECTION) CONTRACT\b")
+CONTRACT_EXEMPT_STEMS = {"about-the-author", "acknowledgments", "disclosure", "index"}
+
+
+def _contract_fields(body: str) -> dict[str, str]:
+    """Keep field boundaries and list markers intact inside the HTML comment."""
+    content = body.rstrip().removesuffix("-->")
+    matches = list(CONTRACT_FIELD_RE.finditer(content))
+    fields = {}
+    for index, match in enumerate(matches):
+        end = matches[index + 1].start() if index + 1 < len(matches) else len(content)
+        fields[match[1]] = content[match.start(2) : end].strip()
+    return fields
+
+
+def _contract_text(value: str) -> str:
+    """Fold wrapped prose and discard the block scalar marker and outer quotes."""
+    first, _, rest = value.partition("\n")
+    if first in (">-", ">", "|-", "|"):
+        value = rest
+    text = " ".join(value.split())
+    if len(text) >= 2 and text[0] == text[-1] and text[0] in ("'", '"'):
+        return text[1:-1].strip()
+    return text
+
+
+def _contract_list(value: str) -> list[str]:
+    """Read a bracketed list or a sequence of bullets with wrapped continuations."""
+    if value.startswith("[") and value.endswith("]"):
+        items = value[1:-1].split(",")
+    elif re.match(r"^-(?:\s|$)", value):
+        items = re.split(r"(?m)^[ \t]*-(?=\s|$)", value)[1:]
+    else:
+        return []
+    return items if all(_contract_text(item.strip()) for item in items) else []
+
+
+def _question_section_findings(
+    fields: dict[str, str],
+    location: str,
+    chapter_question: str,
+    parts: set[int],
+    supplied: set[int],
+) -> list[Finding]:
+    findings = []
+    question = _contract_text(fields.get("Question", ""))
+    answer = _contract_text(fields.get("Answer", ""))
+    if not question.endswith("?") or len(question.split()) > CONTRACT_QUESTION_WORDS:
+        findings.append(
+            Finding(
+                "error",
+                "contract-section-question",
+                location,
+                f"SECTION CONTRACT Question must end with ? and have at most {CONTRACT_QUESTION_WORDS} words",
+            )
+        )
+    if question and question == chapter_question:
+        findings.append(
+            Finding(
+                "error",
+                "contract-repeated-question",
+                location,
+                "SECTION CONTRACT Question repeats the chapter question",
+            )
+        )
+    if not answer or len(answer.split()) > CONTRACT_ANSWER_WORDS:
+        findings.append(
+            Finding(
+                "error",
+                "contract-section-answer",
+                location,
+                f"SECTION CONTRACT Answer must have 1 to {CONTRACT_ANSWER_WORDS} words",
+            )
+        )
+    if not _contract_text(fields.get("Reader can", "")) and not _contract_list(
+        fields.get("Teaches", "")
+    ):
+        findings.append(
+            Finding(
+                "error",
+                "incomplete-section-contract",
+                location,
+                "SECTION CONTRACT needs Reader can or a nonempty Teaches list",
+            )
+        )
+    items = _contract_list(fields.get("Supplies", ""))
+    valid = {str(part): part for part in parts}
+    if not items or any(item.strip() not in valid for item in items):
+        findings.append(
+            Finding(
+                "error",
+                "contract-invalid-supplies",
+                location,
+                f"SECTION CONTRACT Supplies must list chapter answer parts from 1 to {len(parts)}",
+            )
+        )
+    supplied.update(valid[item.strip()] for item in items if item.strip() in valid)
+    return findings
+
+
+def _opening_prose(lines: list[str]) -> tuple[int, list[str]]:
+    """Return the line and text of each paragraph between the title and first section.
+
+    Fenced divs (the epigraph, the question box, the web-only reading list), code
+    cells, and comments are set aside, which leaves the chapter abstract.
+    """
+    paragraphs: list[str] = []
+    current: list[str] = []
+    first_line = 1
+    depth = 0
+    in_code = in_comment = seen_title = False
+    for lineno, line in enumerate(lines, start=1):
+        stripped = line.strip()
+        if in_comment:
+            in_comment = "-->" not in line
+            continue
+        if stripped.startswith("```"):
+            in_code = not in_code
+            continue
+        if in_code:
+            continue
+        if stripped.startswith("<!--"):
+            in_comment = "-->" not in line
+            continue
+        if stripped.startswith(":::"):
+            depth += 1 if stripped.strip(": ") else -1
+            continue
+        if line.startswith("# "):
+            seen_title = True
+            continue
+        if line.startswith("## "):
+            break
+        if not seen_title or depth > 0:
+            continue
+        if stripped:
+            if not paragraphs and not current:
+                first_line = lineno
+            current.append(stripped)
+        elif current:
+            paragraphs.append(" ".join(current))
+            current = []
+    if current:
+        paragraphs.append(" ".join(current))
+    return first_line, paragraphs
+
+
+def _abstract_findings(path: Path, lines: list[str]) -> list[Finding]:
+    """The prose before the first section is one paragraph that stands alone."""
+    lineno, paragraphs = _opening_prose(lines)
+    text = " ".join(paragraphs)
+    problems = []
+    if len(paragraphs) != 1:
+        problems.append(f"has {len(paragraphs)} paragraphs and needs exactly 1")
+    if len(text.split()) > CONTRACT_ABSTRACT_WORDS:
+        problems.append(
+            f"has {len(text.split())} words and may have {CONTRACT_ABSTRACT_WORDS}"
+        )
+    if "![" in text:
+        problems.append("contains a figure, which belongs in the first section")
+    if re.search(r"(?<![\w.])@[A-Za-z]", text) or "[^" in text:
+        problems.append("contains a cross-reference, citation, or footnote")
+    if re.search(r"(?<!\*)\*[^*\s][^*]*\*(?!\*)", text):
+        problems.append("italicizes a term, which the first section should define")
+    return [
+        Finding(
+            "error",
+            "chapter-abstract",
+            f"{_relative(path)}:{lineno}",
+            f"The chapter abstract (the prose before the first section) {problem}",
+        )
+        for problem in problems
+    ]
+
+
+def _contract_comment_findings(
+    path: Path, start_ln: int, body: str, defined_labels: set[str]
+) -> list[Finding]:
+    """Check comment syntax and manuscript references inside one contract block."""
+    findings: list[Finding] = []
+    inner = re.sub(r"^\s*<!--#", "", body)
+    inner = re.sub(r"-->\s*$", "", inner)
+    if "--" in inner:
+        findings.append(
+            Finding(
+                "error",
+                "contract-illegal-double-hyphen",
+                f"{_relative(path)}:{start_ln}",
+                "contract HTML comment contains '--' inside its body; replace with an en-dash or em-dash",
+            )
+        )
+    for match in QUARTO_REF_RE.finditer(body):
+        ref = match.group("label")
+        if not (equivalent_ref_labels(ref) & defined_labels):
+            rel_offset = body[: match.start()].count("\n")
+            findings.append(
+                Finding(
+                    "error",
+                    "contract-undefined-ref",
+                    f"{_relative(path)}:{start_ln + rel_offset}",
+                    f"contract comment references undefined target '@{ref}'",
+                )
+            )
+    return findings
+
+
+def contract_qmd_files() -> list[Path]:
+    """Return the authored instructional QMD files that carry chapter/section contracts."""
+    return [
+        path for path in content_qmd_files() if path.stem not in CONTRACT_EXEMPT_STEMS
+    ]
+
+
+def contract_findings(
+    paths: list[Path] | None = None,
+    all_label_paths: list[Path] | None = None,
+) -> list[Finding]:
+    """Validate Quarto ``<!--# CHAPTER CONTRACT`` and ``<!--# SECTION CONTRACT`` blocks.
+
+    A chapter Principle selects the outline template (``cli/contract_template.py``).
+    A chapter Question selects the question-and-answer form for the whole file.
+    Both forms check heading adjacency, comment syntax, and manuscript references.
+    """
+    targets = paths if paths is not None else contract_qmd_files()
+    label_sources = (
+        all_label_paths if all_label_paths is not None else content_qmd_files()
+    )
+    defined_labels: set[str] = set()
+    for src in label_sources:
+        for label in collect_labels(src):
+            defined_labels.update(equivalent_ref_labels(label.label))
+
+    findings: list[Finding] = []
+    for path in targets:
+        text = path.read_text(encoding="utf-8")
+        lines = text.splitlines()
+
+        # Collect all HTML comment blocks with their 1-based start/end line spans (outside code fences)
+        comments: list[tuple[int, int, str]] = []
+        in_fence = False
+        i = 0
+        while i < len(lines):
+            stripped = lines[i].strip()
+            if stripped.startswith("```") or stripped.startswith("~~~"):
+                in_fence = not in_fence
+                i += 1
+                continue
+            if not in_fence and "<!--" in lines[i]:
+                start_idx = i
+                buf = [lines[i]]
+                while "-->" not in lines[i] and i + 1 < len(lines):
+                    i += 1
+                    buf.append(lines[i])
+                comments.append((start_idx + 1, i + 1, "\n".join(buf)))
+            i += 1
+
+        # 1. Verify top-level <!--# CHAPTER CONTRACT block
+        chapter_contracts = [
+            c for c in comments if re.match(r"^\s*<!--#\s*CHAPTER CONTRACT\b", c[2])
+        ]
+        chapter_fields = (
+            _contract_fields(chapter_contracts[0][2]) if chapter_contracts else {}
+        )
+        if "Principle" in chapter_fields:
+            findings.extend(
+                Finding("error", code, f"{_relative(path)}:{lineno}", message)
+                for code, lineno, message in (
+                    *template_problems(lines),
+                    *lock_problems(path, lines),
+                )
+            )
+            findings.extend(_abstract_findings(path, lines))
+            for start_ln, _, body in comments:
+                if CONTRACT_BLOCK_RE.match(body):
+                    findings.extend(
+                        _contract_comment_findings(path, start_ln, body, defined_labels)
+                    )
+            continue
+        question_form = "Question" in chapter_fields
+        chapter_question = _contract_text(chapter_fields.get("Question", ""))
+        parts: set[int] = set()
+        supplied: set[int] = set()
+        if not chapter_contracts:
+            findings.append(
+                Finding(
+                    "error",
+                    "missing-chapter-contract",
+                    f"{_relative(path)}:1",
+                    "missing top-level <!--# CHAPTER CONTRACT HTML comment block",
+                )
+            )
+        else:
+            start_ln, _, body = chapter_contracts[0]
+            if question_form:
+                answers = _contract_list(chapter_fields.get("Answer", ""))
+                parts = set(range(1, len(answers) + 1))
+                missing = []
+                if not chapter_question:
+                    missing.append("Question:")
+                if not answers:
+                    missing.append("Answer: (nonempty list)")
+            else:
+                missing = [f for f in CONTRACT_CHAPTER_FIELDS if f not in body]
+            if missing:
+                findings.append(
+                    Finding(
+                        "error",
+                        "incomplete-chapter-contract",
+                        f"{_relative(path)}:{start_ln}",
+                        "CHAPTER CONTRACT is missing required field(s): "
+                        + ", ".join(missing),
+                    )
+                )
+
+        # Map end-line -> comment block for SECTION CONTRACT lookup
+        section_contract_by_end = {
+            end_ln: (start_ln, body)
+            for start_ln, end_ln, body in comments
+            if re.match(r"^\s*<!--#\s*SECTION CONTRACT\b", body)
+        }
+
+        # 2. Verify every ## heading outside code fences has a preceding <!--# SECTION CONTRACT
+        in_fence = False
+        in_comment = False
+        for lineno, line in enumerate(lines, start=1):
+            stripped = line.strip()
+            if not in_comment and (
+                stripped.startswith("```") or stripped.startswith("~~~")
+            ):
+                in_fence = not in_fence
+                continue
+            if in_fence:
+                continue
+            if in_comment:
+                if "-->" in line:
+                    in_comment = False
+                continue
+            if "<!--" in line and "-->" not in line:
+                in_comment = True
+                continue
+            if line.startswith("## "):
+                prev = lineno - 1
+                while prev >= 1 and not lines[prev - 1].strip():
+                    prev -= 1
+                heading = re.sub(r"\s*\{[^{}]*\}\s*$", "", line[3:]).strip()
+                if prev not in section_contract_by_end:
+                    if question_form and heading in CONTRACT_END_HEADINGS:
+                        continue
+                    findings.append(
+                        Finding(
+                            "error",
+                            "missing-section-contract",
+                            f"{_relative(path)}:{lineno}",
+                            f"section heading '{line.strip()}' is missing a preceding <!--# SECTION CONTRACT block",
+                        )
+                    )
+                else:
+                    c_start, c_body = section_contract_by_end[prev]
+                    if question_form:
+                        findings.extend(
+                            _question_section_findings(
+                                _contract_fields(c_body),
+                                f"{_relative(path)}:{c_start}",
+                                chapter_question,
+                                parts,
+                                supplied,
+                            )
+                        )
+                        continue
+                    missing = [f for f in CONTRACT_SECTION_FIELDS if f not in c_body]
+                    if missing:
+                        findings.append(
+                            Finding(
+                                "error",
+                                "incomplete-section-contract",
+                                f"{_relative(path)}:{c_start}",
+                                f"SECTION CONTRACT before '{line.strip()}' is missing required field(s): "
+                                + ", ".join(missing),
+                            )
+                        )
+
+        for part in sorted(parts - supplied):
+            findings.append(
+                Finding(
+                    "error",
+                    "contract-unsupplied-part",
+                    f"{_relative(path)}:{chapter_contracts[0][0]}",
+                    f"No section supplies chapter answer part {part}",
+                )
+            )
+
+        # 3. Check all contracts, including blocks without an adjacent heading.
+        for start_ln, _, body in comments:
+            match = re.match(r"^\s*<!--#\s*(CHAPTER|SECTION) CONTRACT\b", body)
+            if not match:
+                continue
+            fields = _contract_fields(body)
+            if match[1] == "CHAPTER":
+                old_fields = {"Assumes", "Argument"}
+                new_fields = {"Question"}
+            else:
+                old_fields = {"Purpose", "Establishes"}
+                new_fields = CONTRACT_QUESTION_FIELDS
+            if fields.keys() & (old_fields if question_form else new_fields):
+                findings.append(
+                    Finding(
+                        "error",
+                        "mixed-contract-forms",
+                        f"{_relative(path)}:{start_ln}",
+                        f"{match[1]} CONTRACT mixes the two contract forms in this file",
+                    )
+                )
+            findings.extend(
+                _contract_comment_findings(path, start_ln, body, defined_labels)
+            )
+
+    return findings
+
+
+def run_contracts_check(paths: list[Path] | None = None) -> None:
+    _exit_on_findings(contract_findings(paths), title="chapter & section contracts")
+
+
+@validate_app.command("contracts")
+def validate_contracts() -> None:
+    """Check CHAPTER CONTRACT and SECTION CONTRACT comment blocks across the manuscript."""
+    run_contracts_check()
 
 
 @validate_app.command("registries")

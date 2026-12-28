@@ -1,0 +1,69 @@
+% A reference list at the end of every chapter that cites, and the contents
+% list after the front matter. Loaded after springer-header.tex.
+%
+% Each \chapter opens a bibunits unit. The unit writes its own bu<N>.aux, and
+% BibTeX turns that into bu<N>.bbl with the spbasic style, so every list is an
+% ordinary natbib list. The unit is closed, and its list printed, when the next
+% chapter, part, or appendix starts, or at the end of the book.
+%
+% BibTeX runs from inside pdflatex. TeX Live allows this by default because
+% bibtex is on its restricted shell-escape list. With shell escape switched off,
+% run "bibtex bu1", "bibtex bu2", ... by hand between two pdflatex runs.
+%
+% globalcitecopy also records every citation in the main .aux file. Quarto runs
+% BibTeX on that file and fails when it holds a style but no citations. The
+% resulting whole-book .bbl is never printed; it lists every work cited.
+\usepackage[globalcitecopy]{bibunits}
+\makeatletter
+\gdef\bu@bibdata{references/references.bib}
+\gdef\bu@bibstyle{spbasic}
+
+% The list is a section of its chapter and appears in the contents.
+\AtBeginDocument{%
+  \def\bibsection{\section*{\refname}\markright{\refname}%
+    \addcontentsline{toc}{section}{\refname}}}
+
+\newcount\archtwo@unit
+\newcommand\archtwo@openunit{%
+  \global\advance\archtwo@unit\@ne
+  % natbib adds this suffix to each citation link and its target, so a work
+  % cited in two chapters links to the list of the chapter being read.
+  \xdef\@extra@b@citeb{.unit\the\archtwo@unit}%
+  \global\let\@extra@binfo\@extra@b@citeb
+  \bibunit[\bu@bibstyle]}
+\newcommand\ArchTwoEndChapterReferences{\archtwo@closeunit}
+\newcommand\archtwo@closeunit{%
+  \ifx\@finishbibunit\@finishstartedbibunit % true once the unit has a citation
+    \par\FloatBarrier % print waiting figures before the list, not after it
+    \putbib
+    \endbibunit
+    \if@filesw\immediate\write18{bibtex \@bibunitname}\fi
+    \global\let\@finishbibunit\relax
+  \fi}
+
+% Contents. tex/frontmatter.tex calls \ArchTwoDeferContents, which holds back
+% the contents list that Pandoc's template prints before the preface.
+% \ArchTwoPlaceContents prints it once, where filters/pdf-front-matter.lua asks
+% for it, or before the first numbered chapter.
+\newif\ifarchtwo@contentspending
+\let\archtwo@contents\tableofcontents
+\newcommand\ArchTwoDeferContents{%
+  \def\tableofcontents{\global\archtwo@contentspendingtrue}}
+\newcommand\ArchTwoPlaceContents{%
+  \ifarchtwo@contentspending
+    \global\archtwo@contentspendingfalse
+    \archtwo@contents
+  \fi}
+
+\AtBeginDocument{%
+  \let\archtwo@chapter\chapter
+  \def\chapter{\archtwo@closeunit\@ifstar
+    {\archtwo@openunit\archtwo@chapter*}%
+    {\ArchTwoPlaceContents\archtwo@closeunit\archtwo@openunit\archtwo@chapter}}%
+  \pretocmd\part{\archtwo@closeunit}{}{}%
+  \pretocmd\appendix{\archtwo@closeunit}{}{}%
+  % Pandoc ends the book with \bibliography. Close the last unit there, and
+  % print no list for the whole book.
+  \def\bibliography#1{\archtwo@closeunit
+    \if@filesw\immediate\write\@mainaux{\string\bibdata{#1}}\fi}}
+\makeatother

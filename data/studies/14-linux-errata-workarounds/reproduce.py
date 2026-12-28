@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Count explicitly prompted erratum configuration options in pinned Kconfig files."""
+"""Count explicitly prompted erratum configuration options in pinned Kconfig files.
+
+    python3 reproduce.py                 count, recompute every output, and draw the figure
+    python3 reproduce.py --draw OUT_DIR  draw the figure from the retained release_counts.csv only
+"""
 import csv
 import datetime
 import json
@@ -15,7 +19,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(HERE.parent))
-from book._python.plots import COLORS, FONT_SIZES, apply_style, save_figure_bundle
+from book._python.plots import COLORS, apply_style, save_figure_bundle
 from evidence_bundle import verify_sources, record_build
 
 
@@ -54,6 +58,51 @@ def extract(text):
         )
     assert len({r["symbol"] for r in result}) == len(result)
     return result
+
+
+DESTINATION = "book/contents/chapters/09-transfer/images/fig-ch09-linux-arm64-errata-workarounds"
+TEXT_WIDTH_IN = 126 / 25.4  # the canvas is the printed width, so font sizes are printed sizes
+LABEL, TICK = 7.3, 7.1
+
+
+def draw(*stems):
+    """Draw the figure from release_counts.csv: one stacked bar per sampled release."""
+    with (HERE / "release_counts.csv").open(encoding="utf-8") as handle:
+        saved = list(csv.DictReader(handle))
+    first = [int(s["present_in_v4_4"]) for s in saved]
+    later = [int(s["other_options"]) for s in saved]
+    totals = [int(s["options"]) for s in saved]
+    assert totals == [a + b for a, b in zip(first, later)]
+    x = range(len(saved))
+    apply_style()
+    fig, ax = plt.subplots(figsize=(TEXT_WIDTH_IN, 2.75))
+    fig.subplots_adjust(left=0.085, right=0.99, top=0.975, bottom=0.2)
+    ax.bar(
+        x, first, color=COLORS["evidence"], width=0.66, zorder=3,
+        label="Options already present in v4.4",
+    )
+    ax.bar(
+        x, later, bottom=first, color=COLORS["designspace"], width=0.66, zorder=3,
+        label="Other options present in that release",
+    )
+    for i, total in enumerate(totals):
+        ax.text(i, total + 1.2, str(total), ha="center", fontsize=TICK, color=COLORS["ink"])
+    ax.set_xticks(list(x), [s["tag"] + "\n" + s["date"][:4] for s in saved])
+    ax.set_ylim(0, 60)
+    ax.set_yticks(range(0, 61, 10))
+    ax.set_ylabel("Selectable workaround options", fontsize=LABEL)
+    ax.set_xlabel("Selected Linux releases (equally spaced snapshots)", fontsize=LABEL)
+    ax.tick_params(labelsize=TICK, pad=2)
+    ax.grid(axis="y", color=COLORS["grid"], lw=0.5, zorder=0)
+    ax.grid(axis="x", visible=False)
+    ax.legend(
+        loc="upper left", fontsize=TICK, frameon=True, facecolor="white", edgecolor="none",
+        framealpha=1.0, borderpad=0.2,
+    )
+    for stem in stems:
+        save_figure_bundle(fig, stem, bbox_inches=None)
+    plt.close(fig)
+    print("bars", len(totals), "of", len(saved), "releases", totals)
 
 
 def main():
@@ -131,58 +180,7 @@ def main():
         "counted_Kconfig_names_absent_from_registry": sorted(previous - registry_names),
     }
     (HERE / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
-    # Plot what was saved, not what is in memory.
-    with (HERE / "release_counts.csv").open() as handle:
-        saved = [
-            {k: int(v) if k in ("options", "present_in_v4_4", "other_options") else v for k, v in row.items()}
-            for row in csv.DictReader(handle)
-        ]
-    apply_style()
-    fig, ax = plt.subplots(figsize=(6.8, 2.8))
-    x = range(len(saved))
-    ax.bar(
-        x,
-        [s["present_in_v4_4"] for s in saved],
-        color=COLORS["evidence"],
-        label="Options already present in v4.4",
-        width=0.65,
-    )
-    ax.bar(
-        x,
-        [s["other_options"] for s in saved],
-        bottom=[s["present_in_v4_4"] for s in saved],
-        color=COLORS["designspace"],
-        label="Other options present in that release",
-        width=0.65,
-    )
-    for i, s in enumerate(saved):
-        ax.text(
-            i,
-            s["options"] + 1.2,
-            str(s["options"]),
-            ha="center",
-            fontsize=FONT_SIZES["annotation"],
-        )
-    ax.set(
-        xticks=list(x),
-        xticklabels=[s["tag"] + "\n" + s["date"][:4] for s in saved],
-        ylim=(0, 60),
-        yticks=[0, 10, 20, 30, 40, 50, 60],
-        ylabel="Selectable erratum workaround options",
-        xlabel="Selected Linux releases (equally spaced snapshots)",
-    )
-    ax.grid(axis="y", color=COLORS["grid"], lw=0.5)
-    ax.grid(axis="x", visible=False)
-    ax.spines[["top", "right"]].set_visible(False)
-    ax.legend(loc="upper left", frameon=False)
-    fig.subplots_adjust(left=0.11, right=0.985, top=0.93, bottom=0.20)
-    save_figure_bundle(fig, HERE / "figure")
-    save_figure_bundle(
-        fig,
-        ROOT
-        / "book/contents/chapters/11-ownership/images/fig-ch09-linux-arm64-errata-workarounds",
-    )
-    plt.close(fig)
+    draw(HERE / "figure", ROOT / DESTINATION)
     record_build(
         HERE,
         {
@@ -198,4 +196,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:2] == ["--draw"]:
+        draw(Path(sys.argv[2]) / Path(DESTINATION).name)
+    else:
+        main()

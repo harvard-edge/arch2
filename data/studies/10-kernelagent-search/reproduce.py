@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Recompute the published timing series. No network or GPU required."""
+"""Recompute the published timing series. No network or GPU required.
+
+    python3 reproduce.py                 recompute every output and draw the figure
+    python3 reproduce.py --draw OUT_DIR  draw the figure from the retained timings.csv only
+"""
 import collections
 import csv
 import difflib
@@ -95,6 +99,82 @@ def read_attempts(problem, label, records):
         # History text keeps four decimals, so compare at that precision.
         assert round(records[round_ - 1], 4) == min(times), (problem.name, round_)
     return rows
+
+
+DESTINATION = (
+    "book/contents/chapters/03-lifecycle/images/fig-ch03-kernelagent-search-trajectories"
+)
+TEXT_WIDTH_IN = 126 / 25.4  # the canvas is the printed width, so font sizes are printed sizes
+TITLE, LABEL, TICK = 7.5, 7.2, 7.1
+
+
+def draw(*stems):
+    """Draw the figure from timings.csv. In panel (b) the round-1 values are all 1 by definition."""
+    with (HERE / "timings.csv").open(encoding="utf-8") as f:
+        table = [
+            {**r, "round": int(r["round"]), **{k: float(r[k]) for k in (
+                "time_ms", "lowest_recorded_ms", "lowest_relative_to_round_1")}}
+            for r in csv.DictReader(f)
+        ]
+    problems = sorted({r["problem"] for r in table})
+    groups = {p: [r for r in table if r["problem"] == p] for p in problems}
+    rounds = range(1, 9)
+    assert all([r["round"] for r in g] == list(rounds) for g in groups.values())
+    apply_style()
+    fig, (left, right) = plt.subplots(1, 2, figsize=(TEXT_WIDTH_IN, 2.8))
+    fig.subplots_adjust(left=0.075, right=0.99, top=0.92, bottom=0.35, wspace=0.27)
+
+    group = groups[problems[0]]
+    left.step(
+        rounds, [r["lowest_recorded_ms"] for r in group], where="post",
+        color=COLORS["evidence"], lw=1.7, label="Lowest recorded so far", zorder=3,
+    )
+    # The round's own values lie above the step, so shared lows stay visible.
+    left.plot(
+        rounds, [r["time_ms"] for r in group], "--", color=COLORS["methods"], lw=1.0, zorder=4
+    )
+    left.plot(
+        rounds, [r["time_ms"] for r in group], "o", color=COLORS["methods"], ms=4.2,
+        mec="white", mew=0.7, zorder=5,
+    )
+    left.plot([], [], "o--", color=COLORS["methods"], lw=1.0, ms=3.6, label="Round's best kernel")
+    left.set_ylabel("Recorded kernel time (ms)", fontsize=LABEL)
+    left.set_title("(a) Matrix–vector multiplication", fontsize=TITLE)
+    left.set_ylim(0, 10.3)
+
+    roles = ["workload", "designspace", "methods", "decision", "evidence"]
+    for p, role, marker in zip(problems, roles, ["o", "s", "^", "D", "v"]):
+        values = [r["lowest_relative_to_round_1"] for r in groups[p]]
+        assert values[0] == 1
+        right.step(rounds, values, where="post", color=COLORS[role], lw=1.2, zorder=3)
+        right.plot(rounds[1:], values[1:], marker, color=COLORS[role], ms=3.2, mew=0, zorder=4)
+        right.plot(
+            [], [], marker=marker, color=COLORS[role], lw=1.2, ms=3.2, label=groups[p][0]["label"]
+        )
+    right.plot([1], [1], "o", ms=5.0, mfc="white", mec=COLORS["ink"], mew=0.9, zorder=5)
+    right.annotate(
+        "All operators start here", (1, 1), xytext=(0.8, 1.115), fontsize=TICK,
+        color=COLORS["ink"], ha="left", va="center",
+    )
+    right.set_ylabel("Lowest time / Round 1 time", fontsize=LABEL)
+    right.set_title("(b) Lowest time relative to Round 1", fontsize=TITLE)
+    right.set_ylim(0, 1.19)
+    right.set_yticks(np.linspace(0, 1, 6))
+    left.legend(loc="upper center", bbox_to_anchor=(0.46, -0.24), fontsize=TICK)
+    right.legend(
+        loc="upper center", bbox_to_anchor=(0.42, -0.24), ncol=2, fontsize=TICK,
+        columnspacing=1.0, handlelength=1.7, handletextpad=0.5,
+    )
+    for ax in (left, right):
+        ax.set_xlabel("Optimization round", fontsize=LABEL, labelpad=2)
+        ax.set_xticks(rounds)
+        ax.set_xlim(0.7, 8.3)
+        ax.tick_params(labelsize=TICK, length=2.5, pad=2)
+        ax.grid(axis="y", color=COLORS["grid"], lw=0.5)
+    for stem in stems:
+        save_figure_bundle(fig, stem, bbox_inches=None)
+    plt.close(fig)
+    print("rows", len(table), "drawn in (a)", len(group), "in (b)", sum(map(len, groups.values())))
 
 
 def main():
@@ -195,67 +275,7 @@ def main():
     (HERE / "readme_crosscheck.json").write_text(
         json.dumps(disagreements, indent=2) + "\n"
     )
-    apply_style()
-    fig, axes = plt.subplots(1, 2, figsize=(6.8, 2.95), gridspec_kw={"wspace": 0.29})
-    group = rows[:8]
-    axes[0].plot(
-        range(1, 9),
-        [r["time_ms"] for r in group],
-        "o--",
-        color=COLORS["methods"],
-        lw=1.1,
-        ms=3,
-        label="Round's best kernel",
-    )
-    axes[0].step(
-        range(1, 9),
-        [r["lowest_recorded_ms"] for r in group],
-        where="post",
-        color=COLORS["evidence"],
-        lw=1.7,
-        label="Lowest recorded so far",
-    )
-    axes[0].set(
-        title="(a) Matrix–vector multiplication",
-        ylabel="Recorded kernel time (ms)",
-        ylim=(0, 10.3),
-    )
-    axes[0].legend(loc="upper right", frameon=False)
-    colors = ["workload", "designspace", "methods", "decision", "evidence"]
-    markers = ["o", "s", "^", "D", "v"]
-    for s, color, marker in zip(summaries, colors, markers):
-        group = [r for r in rows if r["problem"] == s["problem"]]
-        axes[1].step(
-            range(1, 9),
-            [r["lowest_relative_to_round_1"] for r in group],
-            where="post",
-            color=COLORS[color],
-            lw=1.2,
-            marker=marker,
-            ms=2.8,
-            label=s["label"],
-        )
-    axes[1].set(
-        title="(b) Lowest time relative to Round 1, by operator",
-        ylabel="Lowest recorded time / Round 1 time",
-        ylim=(0, 1.13),
-    )
-    axes[1].legend(
-        loc="upper center", bbox_to_anchor=(0.5, -0.27), ncol=2, frameon=False
-    )
-    for ax in axes:
-        ax.set(xlabel="Optimization round", xticks=range(1, 9), xlim=(0.7, 8.3))
-        ax.grid(axis="y", color=COLORS["grid"], lw=0.5)
-        ax.grid(axis="x", visible=False)
-        ax.spines[["top", "right"]].set_visible(False)
-    fig.subplots_adjust(bottom=0.30, top=0.87)
-    save_figure_bundle(fig, HERE / "figure")
-    save_figure_bundle(
-        fig,
-        ROOT
-        / "book/contents/chapters/03-lifecycle/images/fig-ch03-kernelagent-search-trajectories",
-    )
-    plt.close(fig)
+    draw(HERE / "figure", ROOT / DESTINATION)
     record_build(
         HERE,
         {
@@ -281,4 +301,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:2] == ["--draw"]:
+        draw(Path(sys.argv[2]) / Path(DESTINATION).name)
+    else:
+        main()

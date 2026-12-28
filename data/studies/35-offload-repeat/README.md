@@ -7,10 +7,13 @@ Reference: *Architecture 2.0*, `fig-ch02-offload-break-even`.
 
     sh data/studies/35-offload-repeat/run_all.sh   # from the repository root; the five runs
     python3 analyze.py                             # checks the plan's conditions; medians.csv, summary.json
-    python3 plot.py                                # figure.* here and the chapter's copy
+    python3 plot_print.py                          # figure.* here and the chapter's copy
     python3 check_runs.py                          # stricter checks on the raw files, added after the runs
 
-Do not run the `plot.py` of study 27 or 34. Each writes to the same chapter image.
+`plot.py` is the script logged with the runs, and `check_runs.py` requires it unchanged. It draws the
+same chart with smaller lettering. `plot_print.py` draws the version in the book.
+
+Do not run the `plot.py` of study 27, 34, or 35 on its own. Each writes to the same chapter image.
 
 `raw/run-K.csv` holds every timed repetition. `raw/run-K.host.json` holds the machine, the
 software versions, the power source, the load, the hashes of the plan and script, and the

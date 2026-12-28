@@ -14,7 +14,7 @@ long comparison of subsystem shares.
 
 ## Placement and surrounding revision
 
-Use [Sustaining Architectural Ownership](../../../book/contents/chapters/11-ownership/11-ownership.qmd#sec-sustaining-responsibility),
+Use [Sustaining Architectural Ownership](../../../book/contents/chapters/10-ownership/10-ownership.qmd#sec-sustaining-responsibility),
 after the paragraph ending “Diagnostic capability therefore belongs in the
 handoff to the team responsible for the deployed system” (currently line 386).
 The following paragraph begins “Keeping that diagnostic capability sharp

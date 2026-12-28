@@ -1,0 +1,163 @@
+figure: fig-proxy-mismatch
+producer: "chapter 7 editor session, 2026-12-26"
+auditor: "Independent auditor with no part in producing the figure, 2026-12-26"
+audited_on: "2026-12-26"
+inputs:
+  caption: ec4da4fcd58ba866b8efce96557e981e4a0b5f3dab0af662e42eaab19f6b5420
+  data/studies/ai_systolic_array_study/recorded/reference/study_results.json: dbd9a1a1fb73c7d1a54ea5bcd923e3b752f2c5294e98650da98c2a9e68cbb3cd
+source_check: >-
+  I read the per-layer CSVs under data/studies/ai_systolic_array_study/recorded/reference/runs/<id>/scalesim-results/<id>/,
+  the corresponding inputs/scale.cfg and topology.csv, and the SCALE-Sim 3.0.0 source.
+  For model_baseline_32x32 and ai_wide_16x64, COMPUTE_REPORT.csv gives Total Cycles
+  of 7103, 3791 and 3023 in both runs. DETAILED_ACCESS_REPORT.csv gives DRAM OFMAP
+  Writes of 131135, 49152 and 24576 for the baseline and 262207, 98367 and 49152
+  for the wide array. These are modeled counters. I summed each column independently
+  and checked every layer, including the extremes. All 75 manifest sizes and hashes
+  matched. The 12 evaluations matched evaluations.jsonl. Fresh simulation reproduced
+  all 36 report hashes, including the bandwidth and access tables.
+rerun:
+  command: >-
+    From the repository, python3 -B data/validate_evidence_audit.py --hashes fig-proxy-mismatch
+    and python3 -B data/studies/ai_systolic_array_study/replay.py verify.
+    From the scratch directory, python3.11 -B data/studies/ai_systolic_array_study/replay.py replay --output replay
+    with cached SCALE-Sim 3.0.0, NumPy 1.26.4 and pandas 3.0.6 on PYTHONPATH.
+    With book on PYTHONPATH and MPLBACKEND=Agg, I executed the shared imports and
+    _rows7 helper, the inline values cell and the unmodified labeled cell from
+    07-feedback.qmd in Python, then called fig.savefig("fig-proxy-mismatch.png", dpi=300).
+    I separately ran scalesim.scale_sim.scalesim on the two retained inputs and
+    counted nonnegative addresses in get_ofmap_dram_trace_matrix()[:, 1:].
+  result: >-
+    Verification and all 12 simulations passed with the known prompt warning.
+    The inline values were 13,917, 204,863 and 409,726. The plotted coordinates
+    were (13917, 204863) and (13917, 409726). I inspected the PNG. The blue circle
+    and red cross share the dashed vertical line, the labels match the shapes,
+    and the axes and annotations are legible without clipping or overlap.
+    The address counts exposed a discrepancy with the reported writes.
+attempts:
+  - attack: >-
+      Recompute the score from the raw rows and substitute the prefetch-inclusive
+      column. Both shapes have 13,917 compute cycles, 41.19600520040472 percent
+      mean Overall Util and score 33782.40179429649. Including prefetch yields
+      17,371 and 17,500 cycles, a 0.743 percent penalty for the wide array.
+      The caption and alt text explicitly exclude prefetch.
+    outcome: survived
+    kind: result
+  - attack: >-
+      Check all eight search evaluations for a missed winner or a selective tie.
+      Both arms reproduce the same baseline and wide counts. The best nonbaseline
+      improvement is zero against the protocol's 1 percent threshold. The other
+      shapes score worse. The four probes have a separate purpose. The write
+      comparison is disclosed as post hoc and the recommendation remains pending.
+    outcome: survived
+    kind: result
+  - attack: >-
+      Reconstruct the weight-stationary schedule from M, N and K. The K rounds
+      are 8, 4, 6 versus 16, 8, 12 and the column groups are 4, 6, 4 versus
+      2, 3, 2. Both give 32, 24, 24 pieces with spans of 222, 158, 126 cycles.
+      Multiplying and subtracting one for the last cycle index gives each raw
+      cycle count. M times N times K rounds gives 204,800 and 409,600 SRAM
+      writes. The unfinished fractions are 84 and 92 percent. The reported
+      DRAM counters exceed SRAM by 0.03076171875 percent in each case.
+    outcome: survived
+    kind: result
+  - attack: >-
+      Test whether the plotted DRAM words correspond to write requests.
+      In fresh traces, removing the cycle column and every -1 sentinel leaves
+      204,800 and 409,600 addresses, identical in order to the SRAM requests.
+      SCALE-Sim memory/write_buffer.py empty_drain_buf subtracts padding only
+      in the final row of each drain. A partial row inside a drain contributes
+      63 empty slots in baseline layer 0 and wide layers 0 and 1. Counting
+      those slots reproduces the reported totals exactly. The axes, caption,
+      alt text and CLM-07-034 and CLM-07-039 describe those totals as words
+      written. The excess is 63 and 126 slots respectively.
+    outcome: broken
+    kind: result
+  - attack: >-
+      Test the claim in section 7.7.4 and CLM-07-037 that the margin was set
+      in advance. The protocol timestamp is self-reported. The first commits
+      containing the protocol and the results coincide in this checkout.
+      Chapter 5 explicitly says independent ordering is unavailable. The
+      recorded margin can be applied, but its advance setting is unverified.
+    outcome: broken
+    kind: result
+  - attack: >-
+      Compare the evidence classes. The figure entry, figure provenance, study
+      provenance and six relevant ledger entries say modeled. The receipt
+      entry for study_results.json in data/datasets/provenance.yml labels the
+      same output measured. The simulator reports there also say measured.
+    outcome: broken
+    kind: result
+  - attack: >-
+      Test the bandwidth qualification. Both retained configurations specify
+      64 words per cycle and every layer has zero stalls. Changing only the
+      Bandwidth list to 4,4,4 in scratch copies produced 0 and 27,502 stalls,
+      matching the CLM-07-056 note. The chapter confines its claim to the
+      original setting and draws no physical conclusion.
+    outcome: survived
+    kind: result
+  - attack: >-
+      Check the claim hashes and the source of each coordinate. The source
+      hashes for CLM-07-033, 034, 037, 039, 055 and 056 matched. The cell
+      reads both coordinates from the results file and the inline values use
+      the same keys. I found no fallback, mock data or swallowed failure in
+      the plotting path. The retained reply contains the proposed geometry
+      and matches its stored hash.
+    outcome: survived
+    kind: record
+  - attack: >-
+      Test the dataset revalidation note claiming all plotted and quoted
+      values came from COMPUTE_REPORT.csv. That report has no write column.
+      The necessary counts are in DETAILED_ACCESS_REPORT.csv.
+    outcome: broken
+    kind: record
+  - attack: >-
+      Hash the retained prompt against both the protocol and the model
+      provenance. The retained digest starts 36e0167a and the recorded
+      digest starts ec12df20. The original prompt is missing. The record
+      also lacks a complete model-attempt log and an archived transcript.
+    outcome: broken
+    kind: record
+  - attack: >-
+      Check run accounting and log hashes. The historical batch records
+      12 evaluations and zero failures, but lacks per-run timings and an
+      original runner revision and dirty flag. The later runs.jsonl records
+      two failed replays and one success. The first failure shares a log
+      path with the success and its hash fails because the log was overwritten.
+      The repeat failure and successful log hashes match.
+    outcome: broken
+    kind: record
+  - attack: >-
+      Compare recorded durations with timestamps and fresh execution.
+      The batch timestamps span 19.054517 seconds against 19.054448 seconds
+      logged. The successful later replay took 13.673 seconds and mine took
+      28.646 seconds including startup. The short failed runs exited early.
+      The model timestamps span the reported 32.9 seconds. These totals
+      are plausible for the recorded work.
+    outcome: survived
+    kind: record
+  - attack: >-
+      Check the binding of the inline generator. The gate hashes the
+      results JSON and caption block including alt text but omits the
+      executable cell, the surrounding assertions and the raw reports.
+      The extracted cell without its closing newline hashes to
+      095086850d0e65d152b60836fb94ede4e87096cd321604112dde38a395c4e1ef.
+    outcome: broken
+    kind: record
+negative_control: >-
+  I intercepted the JSON read in memory and added one to ai_wide_16x64
+  dram_writes. The wide point moved from 409726 to 409727, with the baseline
+  and vertical guide fixed. The inline value changed to 409,727 and the
+  doubling assertion failed. The literal caption and alt text stayed fixed.
+limits: >-
+  The synthetic three-layer workload and the tested shapes support a local
+  comparison. The traces describe modeled requests. They cannot establish
+  physical traffic, latency, contention, energy or the best legal shape.
+  The separate bandwidth test changed only the configured output bandwidth
+  list. I inspected the scratch rendering without a submission PDF.
+result_verdict: FAIL
+verdict: FAIL
+findings: >-
+  The score tie, twofold ratio and pairwise dominance survive the address
+  check. The exact plotted values reproduce a simulator counter that includes
+  padding. The book also overstates the evidence for when the margin was set.
+  The recorded baseline recommendation remains subject to human confirmation.

@@ -1,7 +1,7 @@
 # Benchmark Reference RTL vs. Production-Oriented Open RTL
 
 **Study ID:** `02-ast-complexity-cliff`
-**Reference:** *Architecture 2.0: Principles of AI-Native System and Chip Design*
+**Reference:** *Architecture 2.0: Principles of AI-Native Chip and System Design*
 **Website:** [https://arch2.mlsysbook.ai](https://arch2.mlsysbook.ai)
 
 ---
@@ -152,10 +152,10 @@ Verified 2026-09-03: all 1,513 rows reproduce byte-for-byte except
 ```bibtex
 @book{reddi2026architecture2,
   author    = {Vijay Janapa Reddi},
-  title     = {Architecture 2.0: Principles of AI-Native System and Chip Design},
+  title     = {Architecture 2.0: Principles of AI-Native Chip and System Design},
   year      = {2026},
   url       = {https://arch2.mlsysbook.ai}
 }
 ```
 
-> Vijay Janapa Reddi. *Architecture 2.0: Principles of AI-Native System and Chip Design* (2026). Available at: `https://arch2.mlsysbook.ai`
+> Vijay Janapa Reddi. *Architecture 2.0: Principles of AI-Native Chip and System Design* (2026). Available at: `https://arch2.mlsysbook.ai`

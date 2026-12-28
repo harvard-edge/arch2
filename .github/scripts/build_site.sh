@@ -90,6 +90,7 @@ if [[ -d _site/tools ]]; then
     s#href="\./about\.html"#href="../about.html"#g;
     s#href="\./benchmarks\.html"#href="../benchmarks.html"#g;
     s#href="\./data\.html"#href="../data.html"#g;
+    s#href="\./questions\.html"#href="../questions.html"#g;
     s#href="\./readings\.html"#href="../readings.html"#g;
     s#href="\./arxiv\.html"#href="../arxiv.html"#g;
     s#href="\./workshops\.html"#href="../workshops.html"#g;
@@ -103,7 +104,7 @@ if [[ -d _site/tools ]]; then
   '
 
   if grep -R -n -E \
-    'href="\./(about|benchmarks|data|readings|arxiv|workshops|submit|submit-benchmark|submit-resource|submit-workshop)\.html"' \
+    'href="\./(about|benchmarks|data|questions|readings|arxiv|workshops|submit|submit-benchmark|submit-resource|submit-workshop)\.html"' \
     _site/tools; then
     echo "error: assembled tool pages retain root-relative navigation links" >&2
     exit 1

@@ -2,7 +2,7 @@
 """Spec 10: H100 matched workloads. Run from this folder. Stdlib only; needs gh for the log refetch."""
 import base64, concurrent.futures, csv, hashlib, json, math, os, random, statistics, subprocess, sys, time
 
-DATA = "inputs/book/contents/chapters/09-patterns/data"
+DATA = "inputs/book/contents/chapters/09-transfer/data"
 RUNS_CSV = f"{DATA}/mlperf-h100-runs.csv"
 SHEETS = {"v2.1": f"{DATA}/mlperf-h100-sources/results-v2.1-sheet.csv",
           "v3.0": f"{DATA}/mlperf-h100-sources/results-v3.0-sheet.csv"}

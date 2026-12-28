@@ -1,5 +1,16 @@
 #!/usr/bin/env python3
-"""Plot nightly Ibex aggregate pass rate above the failing-group raster."""
+"""Plot nightly Ibex aggregate pass rate above the failing-group raster.
+
+Every date from the first report to the last has its own column, and a date without a report
+stays white. The line in panel (a) breaks at every missing date, and a report with no neighbor
+on either side is drawn as a dot. The raster is written at 300 dpi in all three files, which
+gives each date at least one pixel, and path simplification is off so that no value moves.
+
+The book prints this 6.2-inch canvas 126 mm wide, so PRINT_SCALE converts printed point sizes
+to canvas point sizes.
+
+Usage: python3 plot.py [OUT_DIR]   (default: this folder and the chapter's images folder)
+"""
 import csv
 import datetime as dt
 import sys
@@ -19,17 +30,28 @@ ROOT = HERE.parents[2]
 sys.path.insert(0, str(ROOT))
 from book._python.plots import (
     COLORS,
-    FONT_SIZES,
     apply_style,
-    save_figure_bundle,
+    inject_svg_font_stack,
 )  # noqa: E402
+
+
+CANVAS_IN = 6.2
+PRINT_SCALE = CANVAS_IN / (126 / 25.4)
+LABEL, TICK = 7.3 * PRINT_SCALE, 7.1 * PRINT_SCALE
+DPI = 300
+
+
+def save(fig, stem):
+    for ext in ("svg", "pdf", "png"):
+        fig.savefig(stem.with_suffix("." + ext), dpi=DPI)
+    inject_svg_font_stack(stem.with_suffix(".svg"))
 
 
 def d(text):
     return dt.date.fromisoformat(text)
 
 
-def main():
+def main(out_dir=None):
     nightly = list(
         csv.DictReader((HERE / "derived/nightly.csv").open(encoding="utf-8"))
     )
@@ -52,23 +74,34 @@ def main():
         )
 
     apply_style()
+    matplotlib.rcParams["path.simplify"] = False
     fig, (ax1, ax2) = plt.subplots(
-        2, 1, figsize=(6.2, 3.7), sharex=True, gridspec_kw={"height_ratios": [1, 2.1]}
+        2, 1, figsize=(CANVAS_IN, 4.05), sharex=True, gridspec_kw={"height_ratios": [1, 2.1]}
     )
-    fig.subplots_adjust(left=0.085, right=0.915, top=0.96, bottom=0.09, hspace=0.13)
+    fig.subplots_adjust(left=0.098, right=0.872, top=0.985, bottom=0.135, hspace=0.15)
     xs = [d(r["date"]) for r in nightly]
     ys = [float(r["pass_pct"]) for r in nightly]
-    # Break the line across gaps longer than a week so missing reports are not interpolated.
-    start = 0
+    # Break the line at every missing date so that nothing is drawn where there is no report.
+    start, drawn = 0, 0
     for i in range(1, len(xs) + 1):
-        if i == len(xs) or (xs[i] - xs[i - 1]).days > 7:
+        if i == len(xs) or (xs[i] - xs[i - 1]).days > 1:
+            alone = i - start == 1
             ax1.plot(
-                xs[start:i], ys[start:i], color=COLORS["workload"], lw=0.7, zorder=2
+                xs[start:i],
+                ys[start:i],
+                color=COLORS["workload"],
+                lw=0.7,
+                marker="o" if alone else None,
+                ms=1.4,
+                mew=0,
+                zorder=2,
             )
+            drawn += i - start
             start = i
+    assert drawn == len(nightly) and 85 <= min(ys) and max(ys) <= 100
     ax1.set_ylim(85, 100)
     ax1.set_yticks([85, 90, 95, 100])
-    ax1.set_ylabel("Passing runs (%)", fontsize=FONT_SIZES["label"])
+    ax1.set_ylabel("Passing runs (%)", fontsize=LABEL, labelpad=2)
     ax1.grid(True, axis="y", color=COLORS["row"], linewidth=0.4, zorder=0)
 
     cmap = ListedColormap(["#FFFFFF", COLORS["row"], COLORS["constraints"]])
@@ -87,7 +120,7 @@ def main():
     ax2.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
     ax2.set_yticks([])
     ax2.set_ylabel(
-        "Test groups, most often\nfailing at top", fontsize=FONT_SIZES["label"]
+        "Test groups, most often\nfailing at top", fontsize=LABEL
     )
     ax2.legend(
         handles=[
@@ -100,10 +133,10 @@ def main():
             ),
         ],
         loc="upper center",
-        bbox_to_anchor=(0.5, -0.09),
+        bbox_to_anchor=(0.5, -0.085),
         ncol=3,
         frameon=False,
-        fontsize=FONT_SIZES["note"],
+        fontsize=TICK,
         handlelength=1.1,
     )
     # The two largest steps and the group that moved most at both (derived/step_attribution.csv).
@@ -118,19 +151,19 @@ def main():
             x + 8,
             86,
             f"Step {number}, {d(step['shift_report_date']):%B %Y}",
-            fontsize=FONT_SIZES["note"],
+            fontsize=TICK,
             color=COLORS["ink"],
             va="bottom",
         )
     groups = {step["top_group"] for step in steps}
     assert len(groups) == 1
     ax2.annotate(
-        "PMP group",
+        "PMP\ngroup",
         xy=(1.0, index[groups.pop()] + 0.5),
         xycoords=("axes fraction", "data"),
         xytext=(5, 0),
         textcoords="offset points",
-        fontsize=FONT_SIZES["note"],
+        fontsize=TICK,
         color=COLORS["ink"],
         va="center",
         annotation_clip=False,
@@ -142,21 +175,22 @@ def main():
             0.9 if ax is ax1 else 1.02,
             tag,
             transform=ax.transAxes,
-            fontsize=7,
+            fontsize=LABEL,
             fontweight="bold",
             color=COLORS["ink"],
         )
         ax.tick_params(
-            axis="both", labelsize=FONT_SIZES["tick"], length=2.5, width=0.6, pad=2
+            axis="both", labelsize=TICK, length=2.5, width=0.6, pad=2
         )
         for spine in ("top", "right"):
             ax.spines[spine].set_visible(False)
-    save_figure_bundle(fig, HERE / "figure")
-    save_figure_bundle(
-        fig,
-        ROOT / "book/contents/chapters/07-feedback/images/fig-ch07-ibex-nightly-churn",
-    )
+    name = "fig-ch07-ibex-nightly-churn"
+    if out_dir is None:
+        save(fig, HERE / "figure")
+        out_dir = ROOT / "book/contents/chapters/07-feedback/images"
+    save(fig, Path(out_dir) / name)
+    print("reports", len(nightly), "dates", days, "cells", len(cells), "red", int((grid == 2).sum()))
 
 
 if __name__ == "__main__":
-    main()
+    main(*sys.argv[1:2])

@@ -16,3 +16,5 @@ Deferred and unused in the current chapter:
 - `F4-ontology-chain`: task, representation, environment, method, evidence, and
   decision. The source remains available, but the manuscript does not reference
   it.
+- `fig-ch03-opentitan-milestones`: OpenTitan block labels over time and RTL edits by
+  label; made by `data/studies/37-opentitan-milestones/plot.py`.

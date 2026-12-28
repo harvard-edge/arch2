@@ -7,7 +7,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-RAW = HERE / "inputs/book/contents/chapters/12-ecosystem/data/tinytapeout-receipts"
+RAW = HERE / "inputs/book/contents/chapters/11-ecosystem/data/tinytapeout-receipts"
 CATALOG = RAW / "chips_index_7a575614d5.md"
 STATS = RAW / "submission-stats_2026-11-02.json"
 CHIP_TT03 = RAW / "chip_page_tt03_2026-11-02.html"

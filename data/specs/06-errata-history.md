@@ -1,11 +1,11 @@
 # Spec 06: Errata history totals and yearly counts
 
 ## Claim
-`book/contents/chapters/11-ownership/11-ownership.qmd:264`: "Our retained analysis covers [VALUE] itemized errata across [VALUE] CPU families ([VALUE] from Intel and [VALUE] from AMD) introduced between [VALUE] and [VALUE] [...]"
+`book/contents/chapters/10-ownership/10-ownership.qmd:264`: "Our retained analysis covers [VALUE] itemized errata across [VALUE] CPU families ([VALUE] from Intel and [VALUE] from AMD) introduced between [VALUE] and [VALUE] [...]"
 
-`book/contents/chapters/11-ownership/11-ownership.qmd:367`: "Across [VALUE] revision-history entries in [VALUE] selected CPU documents, vendors continued adding erratum identifiers after the initial release [...] In [VALUE] of the [VALUE] histories, additions continue at least two years after launch. Ice Lake-SP, for example, received [VALUE] additions in 2026 through [VALUE], years after its [VALUE] launch. The Turin guide shows additions only in [VALUE], soon after its [VALUE] launch. [...] Each count excludes the document's initial inventory, [VALUE] years inside these histories list no revision at all, and the AMD Family 17h guide lists only [VALUE] of the [VALUE] revision numbers from [VALUE] to [VALUE]."
+`book/contents/chapters/10-ownership/10-ownership.qmd:367`: "Across [VALUE] revision-history entries in [VALUE] selected CPU documents, vendors continued adding erratum identifiers after the initial release [...] In [VALUE] of the [VALUE] histories, additions continue at least two years after launch. Ice Lake-SP, for example, received [VALUE] additions in 2026 through [VALUE], years after its [VALUE] launch. The Turin guide shows additions only in [VALUE], soon after its [VALUE] launch. [...] Each count excludes the document's initial inventory, [VALUE] years inside these histories list no revision at all, and the AMD Family 17h guide lists only [VALUE] of the [VALUE] revision numbers from [VALUE] to [VALUE]."
 
-`book/contents/chapters/11-ownership/11-ownership.qmd:369` (caption): "Annual post-initial erratum identifiers explicitly listed as added across [VALUE] revision rows in [VALUE] selected CPU documents [...]: (a) Broadwell-EP ([VALUE] added), (b) Ice Lake-SP ([VALUE] added, [VALUE] in 2026), (c) AMD Family 17h `00h–0Fh` ([VALUE] added), and (d) AMD Family 1Ah `00h–0Fh` ([VALUE] added)."
+`book/contents/chapters/10-ownership/10-ownership.qmd:369` (caption): "Annual post-initial erratum identifiers explicitly listed as added across [VALUE] revision rows in [VALUE] selected CPU documents [...]: (a) Broadwell-EP ([VALUE] added), (b) Ice Lake-SP ([VALUE] added, [VALUE] in 2026), (c) AMD Family 17h `00h–0Fh` ([VALUE] added), and (d) AMD Family 1Ah `00h–0Fh` ([VALUE] added)."
 
 ## Raw inputs
 - `data/studies/19-errata-history/source_pages/revision_history_pages.json`: `{pdf_name: {pdf_page_1based, extracted_text}}`, the revision-table page text for four documents.

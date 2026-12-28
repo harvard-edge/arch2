@@ -29,3 +29,29 @@ The author reviewed the agent-made text corrections in commit ca61a1cc (publishe
 The IDs are not reused.
 
 - **CLM-P-001, retired.** The first-silicon statistic was deleted from the Preface. Chapter 2 keeps it.
+
+## Retired in the 2026-12-26 revision to the new outline
+
+The IDs are not reused.
+
+- **CLM-P-003, retired.** The Preface no longer states the 3 W Lighthouse budget. Chapter 1 gives the request.
+- **CLM-P-010, retired.** The sentence on the process range of the pinned CACTI 7 build was removed from the Preface. Chapter 11 keeps it.
+- **CLM-P-016, added.** It states the tie in the systolic-array study. It has not had an independent audit.
+- **CLM-P-008 and CLM-P-009.** Quotes updated to match wording already in the text. The claims did not change.
+
+## Repairs after audit, 2026-12-26
+
+- **CLM-P-009, narrowed.** Chip-Chat moved to the work that preceded the June 2023 post. Automated kernel generation became a benchmark of model-written kernels, and the OpenAI result is limited to selected blocks. This closes the two CLM-P-009 points at the top of this file.
+- **CLM-P-017, added.** It carries the Chip-Chat statement and its date.
+
+## Repairs after the second audit, 2026-12-26
+
+- **Definition of an AI-native design system.** The Preface now states the condition in Sections 1.1 and 1.3: the system must also be free to revise the design itself, including its interfaces. No claim entry changed.
+
+## Citation pass, 2026-12-27
+
+The IDs are not reused. No entry changed here has had an independent audit of its new wording.
+
+- **CLM-P-004.** The date replaces "three years ago". The workshop page lists both authors under "Organizers & Workstream Leads", so "helped convene" stands. This also closes the point at the top of this file.
+- **CLM-P-008.** The placement results and the dispute now have a sentence each.
+- **CLM-P-018 to CLM-P-020, added.** They cover the verification survey and the earlier searches. The Preface no longer says that earlier searches held the interfaces fixed, because two of these searches changed them.

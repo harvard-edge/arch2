@@ -4,6 +4,9 @@
 The share is not a capacity cost of the latency contract: it follows the two target
 query rates the submitter set, and the summary records how closely. The summary also
 records how close each log's 99th-percentile latencies sit to their bounds.
+
+    python3 reproduce.py                 extract, recompute every output, and draw the figure
+    python3 reproduce.py --draw OUT_DIR  draw the figure from the retained paired_throughput.csv only
 """
 import collections
 import csv
@@ -22,7 +25,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(HERE.parent))
-from book._python.plots import COLORS, FONT_SIZES, apply_style, save_figure_bundle
+from book._python.plots import COLORS, apply_style, save_figure_bundle
 from evidence_bundle import verify_sources, record_build
 from collect import filter_counts, select_pairs
 
@@ -61,6 +64,100 @@ def bound_shares(rows, condition):
         max(r[f"{condition}_ttft_p99_share"], r[f"{condition}_tpot_p99_share"])
         for r in rows
     ]
+
+
+DESTINATION = "book/contents/chapters/09-transfer/images/fig-ch09-mlperf-latency-contract"
+TEXT_WIDTH_IN = 126 / 25.4  # the canvas is the printed width, so font sizes are printed sizes
+TITLE, LABEL, TICK = 7.5, 7.2, 7.05
+DOT_PT = 3.7  # smallest distance between two dots, in points
+
+
+def stack(values, points_per_unit):
+    """Vertical offsets, in points, that keep dots at least DOT_PT apart in one strip."""
+    placed = []
+    for v in sorted(values):
+        x = v * points_per_unit
+        levels = sorted((k * DOT_PT / 2 * s for k in range(80) for s in (1, -1)), key=lambda y: (abs(y), y))
+        y = next(c for c in levels if all(np.hypot(x - px, c - py) >= DOT_PT for px, py in placed))
+        placed.append((x, y))
+    return [y for _, y in placed]
+
+
+def draw(*stems):
+    """Draw the figure from paired_throughput.csv: one dot per pair, none on top of another."""
+    with (HERE / "paired_throughput.csv").open(encoding="utf-8") as handle:
+        saved = list(csv.DictReader(handle))
+    apply_style()
+    fig, (left, right) = plt.subplots(
+        1, 2, figsize=(TEXT_WIDTH_IN, 2.95), gridspec_kw={"width_ratios": [1, 1.62]}
+    )
+    fig.subplots_adjust(left=0.105, right=0.985, top=0.925, bottom=0.235, wspace=0.62)
+
+    for i, field in enumerate(("ttft", "tpot")):
+        for dy, condition, role, hatch in (
+            (-0.16, "standard", "workload", ""), (0.16, "interactive", "constraints", "////"),
+        ):
+            targets = {float(r[f"{condition}_{field}_ms"]) for r in saved}
+            assert len(targets) == 1
+            value = targets.pop()
+            left.barh(
+                i + dy, value, height=0.28, color=COLORS[role], hatch=hatch, edgecolor=COLORS["ink"],
+                linewidth=0.4, label=condition.capitalize() if i == 0 else None, zorder=3,
+            )
+            left.text(value + 60, i + dy, f"{value:,.0f}", va="center", fontsize=TICK, color=COLORS["ink"])
+    left.set_yticks([0, 1], ["First\ntoken", "Each\nlater\ntoken"])
+    left.set_ylim(1.6, -0.6)
+    left.set_xlim(0, 2700)
+    left.set_xticks([0, 1000, 2000], ["0", "1,000", "2,000"])
+    left.set_xlabel("Latency target (ms)", fontsize=LABEL)
+    left.set_title("(a) Latency targets", fontsize=TITLE)
+
+    right.set_xlim(0, 1.06)
+    fig.canvas.draw()
+    box = right.get_window_extent()
+    width, height = (side * 72 / fig.dpi for side in (box.width, box.height))
+    right.set_ylim(height, 0)  # the vertical axis counts points
+    strips = {}
+    for family in FAMILIES:
+        values = sorted(float(r["interactive_fraction"]) for r in saved if r["family"] == family)
+        strips[family] = (values, stack(values, width / 1.06))
+    tall = {f: max(o) - min(o) for f, (_, o) in strips.items()}
+    tick_pt = 7.0  # room above each strip for its median tick
+    gap = (height - sum(tall.values())) / len(FAMILIES)
+    centers, top = [], 0.0
+    for i, (family, (values, offsets)) in enumerate(strips.items()):
+        low = top + gap / 2 + tick_pt / 2
+        center = low - min(offsets)
+        right.scatter(
+            values, [center + o for o in offsets], s=8.5, color=COLORS["workload"], linewidth=0,
+            label="One pair of submissions" if i == 0 else None, zorder=3,
+        )
+        # The median tick lies above the strip, so it covers no dot.
+        right.plot(
+            [np.median(values)] * 2, [low - 3 - tick_pt, low - 3], color=COLORS["ink"], lw=1.2, zorder=4,
+        )
+        centers.append(center)
+        top += gap + tall[family]
+    right.scatter([], [], marker="|", s=45, color=COLORS["ink"], linewidth=1.2, label="Group median")
+    right.axvline(1, color=COLORS["muted"], lw=0.8, ls="--")
+    right.set_yticks(centers, [f"{f.replace('-', ' ')}\n(n = {len(strips[f][0])})" for f in FAMILIES])
+    right.xaxis.set_major_formatter(PercentFormatter(1))
+    right.set_xticks(np.linspace(0, 1, 5))
+    right.set_xlabel("Interactive / Standard throughput", fontsize=LABEL)
+    right.set_title("(b) Interactive share of throughput", fontsize=TITLE)
+    for ax, x, columns in ((left, 0.36, 2), (right, 0.42, 2)):
+        ax.legend(
+            loc="upper center", bbox_to_anchor=(x, -0.215), ncol=columns, frameon=False,
+            fontsize=TICK, columnspacing=1.0, handlelength=1.5, handletextpad=0.4,
+        )
+        ax.tick_params(labelsize=TICK, pad=2)
+        ax.grid(axis="x", color=COLORS["grid"], lw=0.5, zorder=0)
+        ax.grid(axis="y", visible=False)
+        ax.tick_params(axis="y", length=0)
+    for stem in stems:
+        save_figure_bundle(fig, stem, bbox_inches=None)
+    plt.close(fig)
+    print("dots", sum(len(v) for v, _ in strips.values()), "of", len(saved), "pairs;", {f: len(v) for f, (v, _) in strips.items()})
 
 
 def main():
@@ -195,103 +292,7 @@ def main():
         "latency_contract_ms": {k: rows[0][k] for k in rows[0] if k.endswith("_ms")},
     }
     (HERE / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
-    # Plot what was saved, not what is in memory.
-    plotted = ("interactive_fraction", "standard_ttft_ms", "standard_tpot_ms", "interactive_ttft_ms", "interactive_tpot_ms")
-    with (HERE / "paired_throughput.csv").open() as handle:
-        saved = [
-            {k: float(v) if k in plotted else v for k, v in row.items()}
-            for row in csv.DictReader(handle)
-        ]
-    apply_style()
-    fig, axes = plt.subplots(
-        1,
-        2,
-        figsize=(6.8, 2.65),
-        gridspec_kw={"width_ratios": [1, 1.7], "wspace": 0.65},
-    )
-    ax = axes[0]
-    for i, field in enumerate(("ttft", "tpot")):
-        values = [saved[0][f"{c}_{field}_ms"] for c in ("standard", "interactive")]
-        ax.barh(
-            i - 0.15,
-            values[0],
-            height=0.26,
-            color=COLORS["workload"],
-            label="Standard" if i == 0 else None,
-        )
-        ax.barh(
-            i + 0.15,
-            values[1],
-            height=0.26,
-            color=COLORS["constraints"],
-            hatch="///",
-            label="Interactive" if i == 0 else None,
-        )
-        for y, v in zip((i - 0.15, i + 0.15), values):
-            ax.text(v + 30, y, f"{v:g}", va="center", fontsize=5.8)
-    ax.set(
-        yticks=[0, 1],
-        yticklabels=["First token", "Per output\ntoken"],
-        xlim=(0, 2450),
-        ylim=(1.6, -0.6),
-        xlabel="Latency target (ms)",
-        title="(a) A stricter latency requirement",
-    )
-    ax.set_xticks([0, 1000, 2000])
-    ax.legend(loc="lower center", bbox_to_anchor=(0.4, -0.46), ncol=2, frameon=False)
-    ax = axes[1]
-    labels = []
-    for i, family in enumerate(FAMILIES):
-        values = sorted(
-            r["interactive_fraction"] for r in saved if r["family"] == family
-        )
-        offsets = np.linspace(-0.22, 0.22, len(values)) if len(values) > 1 else [0]
-        ax.scatter(
-            values,
-            i + np.array(offsets),
-            s=16,
-            color=COLORS["workload"],
-            edgecolor="white",
-            linewidth=0.4,
-            label="Paired submission" if i == 0 else None,
-            zorder=3,
-        )
-        ax.scatter(
-            [np.median(values)],
-            [i],
-            marker="|",
-            s=110,
-            color=COLORS["ink"],
-            linewidth=1.2,
-            zorder=4,
-            label="Group median" if i == 0 else None,
-        )
-        labels.append(f"{family.replace('-', ' ')} (n={len(values)})")
-    ax.axvline(1, color=COLORS["muted"], lw=0.8, ls="--")
-    ax.set(
-        xlim=(0, 1.08),
-        ylim=(len(FAMILIES) - 0.4, -0.6),
-        yticks=range(len(FAMILIES)),
-        yticklabels=labels,
-        xlabel="Interactive / standard throughput",
-        title="(b) Interactive share of standard throughput",
-    )
-    ax.xaxis.set_major_formatter(PercentFormatter(1))
-    ax.set_xticks([0, 0.25, 0.5, 0.75, 1])
-    ax.legend(loc="lower center", bbox_to_anchor=(0.5, -0.46), ncol=2, frameon=False)
-    for ax in axes:
-        ax.grid(axis="x", color=COLORS["grid"], lw=0.5)
-        ax.grid(axis="y", visible=False)
-        ax.spines[["top", "right"]].set_visible(False)
-        ax.tick_params(axis="y", length=0)
-    fig.subplots_adjust(left=0.095, right=0.99, top=0.86, bottom=0.29)
-    save_figure_bundle(fig, HERE / "figure")
-    save_figure_bundle(
-        fig,
-        ROOT
-        / "book/contents/chapters/10-evaluation/images/fig-ch09-mlperf-latency-contract",
-    )
-    plt.close(fig)
+    draw(HERE / "figure", ROOT / DESTINATION)
     record_build(
         HERE,
         {
@@ -306,4 +307,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:2] == ["--draw"]:
+        draw(Path(sys.argv[2]) / Path(DESTINATION).name)
+    else:
+        main()

@@ -3,7 +3,7 @@
 Status: retain existing prose support; no new figure. Proposed October 17,
 2026. See the [selection proposal](../../../integration/manage-work-tree/PLOT_INTEGRATION_PROPOSAL.md).
 
-[Chapter 11](../../../book/contents/chapters/11-ownership/11-ownership.qmd)
+[Chapter 11](../../../book/contents/chapters/10-ownership/10-ownership.qmd)
 already reports the 87.2-percent no-planned-fix statistic in “Capital Allocation
 and Physical Qualification” (currently around line 350), with a qualification
 about aggregating the least-resolved status across steppings. Adding this plot

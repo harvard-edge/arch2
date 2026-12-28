@@ -1,7 +1,7 @@
 # Placement Seed Dispersion in OpenROAD (Measured Pilot)
 
 **Study ID:** `06-eda-seed-dispersion`
-**Reference:** *Architecture 2.0: Principles of AI-Native System and Chip Design*
+**Reference:** *Architecture 2.0: Principles of AI-Native Chip and System Design*
 **Canonical Directory:** `data/studies/06-eda-seed-dispersion/`
 
 ---

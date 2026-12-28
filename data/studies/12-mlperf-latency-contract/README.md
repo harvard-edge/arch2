@@ -12,7 +12,7 @@ The figure uses all 20 eligible pairs of standard and interactive Llama 2 70B Se
 
 **Target rates in `user.conf`.** `check_user_conf.py` retains the 40 pinned `user.conf` files in `raw_user_conf/` and writes `user_conf_targets.json`. Nine agree with the log's `target_qps` and 31 differ: 27 at about 0.92 of the log value, and one each at about 0.73, 0.96, 1.02, and 1.03. The sources do not explain this, and no explanation is adopted here. The plotted values come from the logs.
 
-**Caption.** The book caption in `10-evaluation.qmd` is the current one. An earlier suggestion here said throughput depends on the required response time, which the data do not show.
+**Caption.** The book caption in `09-transfer.qmd` is the current one. An earlier suggestion here said throughput depends on the required response time, which the data do not show.
 
 **Alt text.** The book's `fig-alt` is the current one.
 

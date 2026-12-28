@@ -38,7 +38,7 @@ python3 -m venv .venv-ast
 # 2. Redraw the figure, both where the study keeps it and where the book reads it.
 .venv-ast/bin/python data/studies/02-ast-complexity-cliff/plot_ast_complexity_measured.py
 .venv-ast/bin/python data/studies/02-ast-complexity-cliff/plot_ast_complexity_measured.py \
-    --output-base book/contents/chapters/10-evaluation/images/fig-ch04-ast-complexity-cliff
+    --output-base book/contents/chapters/08-evaluation/images/fig-ch04-ast-complexity-cliff
 ```
 
 Step 1 prints the per-corpus module counts as it goes. They are fixed by the

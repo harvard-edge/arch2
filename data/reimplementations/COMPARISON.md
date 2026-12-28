@@ -102,7 +102,7 @@ A code search for every quoted fragment found these differences. Moved lines alo
 
 ## Change during this comparison
 
-`09-patterns.qmd`, `analyze_mlperf_h100_runs.py`, and the spread, pairs, hosts, and dividend CSVs were rewritten at 15:08, after the first render at 14:57. The other eight chapters rendered identically before and after. Metric 10 here uses the 15:08 text. The sha256 prefixes below identify what was compared.
+`09-transfer.qmd`, `analyze_mlperf_h100_runs.py`, and the spread, pairs, hosts, and dividend CSVs were rewritten at 15:08, after the first render at 14:57. The other eight chapters rendered identically before and after. Metric 10 here uses the 15:08 text. The sha256 prefixes below identify what was compared.
 
 | File | sha256 prefix |
 | --- | --- |
@@ -111,12 +111,12 @@ A code search for every quoted fragment found these differences. Moved lines alo
 | `book/contents/chapters/04-representations/04-representations.qmd` | b66f25529295 |
 | `book/contents/chapters/06-environments/06-environments.qmd` | 84a45e097006 |
 | `book/contents/chapters/07-feedback/07-feedback.qmd` | f0e5a0a77b4f |
-| `book/contents/chapters/09-patterns/09-patterns.qmd` | c04050815df8 |
-| `book/contents/chapters/10-evaluation/10-evaluation.qmd` | 007241125bda |
-| `book/contents/chapters/11-ownership/11-ownership.qmd` | c95e045b02cb |
-| `book/contents/chapters/12-ecosystem/12-ecosystem.qmd` | abc758d5a618 |
-| `book/contents/chapters/09-patterns/data/mlperf-h100-spread.csv` | bfeddaeef010 |
-| `book/contents/chapters/09-patterns/data/mlperf-h100-pairs.csv` | 3c1c1b7ca056 |
+| `book/contents/chapters/09-transfer/09-transfer.qmd` | c04050815df8 |
+| `book/contents/chapters/08-evaluation/08-evaluation.qmd` | 007241125bda |
+| `book/contents/chapters/10-ownership/10-ownership.qmd` | c95e045b02cb |
+| `book/contents/chapters/11-ecosystem/11-ecosystem.qmd` | abc758d5a618 |
+| `book/contents/chapters/09-transfer/data/mlperf-h100-spread.csv` | bfeddaeef010 |
+| `book/contents/chapters/09-transfer/data/mlperf-h100-pairs.csv` | 3c1c1b7ca056 |
 
 ## 01: Offload break-even crossovers
 
@@ -202,7 +202,7 @@ Spec text: all quoted fragments are present; l.213 moved to l.227. New since the
 
 ## 03: CVDP category gap
 
-Sources: `10-evaluation.qmd` l.421, l.439, l.441; `book/contents/chapters/10-evaluation/data/fig-ch10-cvdp-category-gap/chapter10-cvdp-category-pass1.csv`, which is the original record for these rows.
+Sources: `08-evaluation.qmd` l.421, l.439, l.441; `book/contents/chapters/08-evaluation/data/fig-ch10-cvdp-category-gap/chapter10-cvdp-category-pass1.csv`, which is the original record for these rows.
 
 | Number | Line | Printed | Original output | Reimplemented, by reading | Tolerance | Verdict |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -231,7 +231,7 @@ Spec text: all quoted fragments are present at the same lines. Line 421 also pri
 
 ## 04: ArchEval feedback-cost comparison
 
-Sources: `10-evaluation.qmd` l.277, l.279, l.281; `book/contents/chapters/10-evaluation/data/fig-ch10-archeval-feedback-cost/chapter10-archeval-settings.csv` and `chapter10-archeval-l3-per-challenge.csv`, which are the original records.
+Sources: `08-evaluation.qmd` l.277, l.279, l.281; `book/contents/chapters/08-evaluation/data/fig-ch10-archeval-feedback-cost/chapter10-archeval-settings.csv` and `chapter10-archeval-l3-per-challenge.csv`, which are the original records.
 
 | Number | Line | Printed | Original output | Reimplemented, by reading | Tolerance | Verdict |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -316,7 +316,7 @@ Spec text: all quoted fragments are present; l.595 and l.597 moved to l.626 and 
 
 ## 06: Errata history totals and yearly counts
 
-Sources: `11-ownership.qmd` l.264, l.367, l.369; `data/studies/13-errata-dispositions/summary.json`, `18-errata-by-year/summary.json`, `19-errata-history/` summary and annual counts.
+Sources: `10-ownership.qmd` l.264, l.367, l.369; `data/studies/13-errata-dispositions/summary.json`, `18-errata-by-year/summary.json`, `19-errata-history/` summary and annual counts.
 
 | Number | Line | Printed | Original output | Reimplemented, by reading | Tolerance | Verdict |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -458,7 +458,7 @@ Spec text: all quoted fragments are present; `07-feedback.qmd` l.640 and l.642 m
 
 ## 10: H100 matched-workload floor and U-Net interval
 
-Sources: `09-patterns.qmd` l.364, l.366, l.368, l.370, l.372, l.374, as rewritten at 15:08 during this comparison; `book/contents/chapters/09-patterns/data/` spread, pairs, and dividend CSVs.
+Sources: `09-transfer.qmd` l.364, l.366, l.368, l.370, l.372, l.374, as rewritten at 15:08 during this comparison; `book/contents/chapters/09-transfer/data/` spread, pairs, and dividend CSVs.
 
 | Number | Line | Printed | Original output | Reimplemented, by reading | Tolerance | Verdict |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -533,7 +533,7 @@ Spec text: all quoted fragments are present at the same lines. The spec names bu
 
 ## 12: Shuttle totals, first-seen count, and catalog shipment labels
 
-Sources: `12-ecosystem.qmd` l.140, l.142, l.146; `book/contents/chapters/12-ecosystem/data/` figure CSV and `tinytapeout-receipts/design-repeats-summary.json`.
+Sources: `11-ecosystem.qmd` l.140, l.142, l.146; `book/contents/chapters/11-ecosystem/data/` figure CSV and `tinytapeout-receipts/design-repeats-summary.json`.
 
 | Number | Line | Printed | Original output | Reimplemented, by reading | Tolerance | Verdict |
 | --- | --- | --- | --- | --- | --- | --- |

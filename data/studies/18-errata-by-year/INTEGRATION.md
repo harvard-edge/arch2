@@ -8,7 +8,7 @@ places retained document counts against processor introduction years. It does
 not answer whether chip quality improved or deteriorated over time: product
 scope, disclosure practice, document age, revisions, and exposure differ.
 
-Do not add it to [Chapter 11](../../../book/contents/chapters/11-ownership/11-ownership.qmd).
+Do not add it to [Chapter 11](../../../book/contents/chapters/10-ownership/10-ownership.qmd).
 Study 19's explicit document histories support continuing ownership more
 directly. A second year-based errata figure would add visual weight without
 resolving the cross-family comparison problem. Retain this view and its
