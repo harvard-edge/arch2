@@ -153,3 +153,26 @@ def test_stale_edit_does_not_partially_rewrite_sources(tmp_path, monkeypatch):
     assert error["code"] == "stale-repair"
     assert error["location"] == "book/second.qmd:1"
     assert first.read_bytes() == b"old\r\n"
+
+
+def test_fix_interleaved_units_on_one_line(tmp_path, monkeypatch):
+    monkeypatch.setattr(book, "ROOT", tmp_path)
+    source = tmp_path / "book"
+    source.mkdir()
+    monkeypatch.setattr(book, "BOOK_DIR", source)
+    path = source / "power.qmd"
+    path.write_bytes(b"From 5 W to 12 W and back to 5 W.\r\n")
+    findings = book.prose_style_findings([path])
+    edits = [finding for finding in findings if finding.code == "si-unit-spacing"]
+    assert len(edits) == 3
+    applied, _ = book.apply_fixable_findings(edits)
+    assert applied == 3
+    assert path.read_bytes() == b"From 5\\ W to 12\\ W and back to 5\\ W.\r\n"
+
+
+def test_line_edits_use_source_order_without_matching_replacements():
+    edits = [("B", "C"), ("A", "B"), ("A", "B")]
+    assert book.apply_line_edits("ABA", edits) == "BCB"
+    assert edits == [("B", "C"), ("A", "B"), ("A", "B")]
+    with pytest.raises(ValueError):
+        book.apply_line_edits("AB", [("AB", "C"), ("B", "D")])

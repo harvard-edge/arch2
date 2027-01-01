@@ -10251,15 +10251,17 @@ def apply_line_edits(line: str, edits: list[tuple[str, str]]) -> str:
     cursor left to right consumes each span exactly once and never inspects
     text a previous replacement produced.
 
-    Edits are sorted by position first. Findings reach here grouped by the rule
-    that raised them rather than in document order, so a footnote repair late
-    in the line can otherwise arrive before an SI-unit repair early in it and
-    strand the cursor past its target.
+    Findings arrive grouped by rule. Choose the next match after the cursor
+    each time, since a repeated span can straddle another edit.
     """
     cursor = 0
     pieces: list[str] = []
-    for span, replacement in sorted(edits, key=lambda edit: line.find(edit[0])):
-        index = line.find(span, cursor)
+    pending = edits.copy()
+    while pending:
+        index, position = min(
+            (line.find(span, cursor), i) for i, (span, _) in enumerate(pending)
+        )
+        span, replacement = pending.pop(position)
         if index < 0:
             raise ValueError(f"span {span!r} not found at or after column {cursor}")
         pieces.append(line[cursor:index])
